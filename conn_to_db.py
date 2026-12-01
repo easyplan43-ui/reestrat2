@@ -166,7 +166,51 @@ class  WorkDB:   # Базовий клас, працює із бд, надсил
             AND i.is_primary_key = 0  
             AND ic.is_included_column = 0;"""
         return self.execute_query(query)
-    
+
+    def get_stovpci_nonclindex(self, table = None): # Отримуємо назви всіх стовпців на Укр, що входять до складу nonclustered індексів в таблиці
+        target_table = self._get_target_table(table)
+        query =f"""SELECT T.ukr_namestovp, isc.DATA_TYPE AS DataType,
+           COALESCE(isc.CHARACTER_MAXIMUM_LENGTH, COLUMNPROPERTY(i.object_id, c.name, 'precision')) AS [Length]
+           FROM sys.indexes i JOIN sys.index_columns ic 
+           ON i.object_id = ic.object_id AND i.index_id = ic.index_id
+           JOIN sys.columns c 
+           ON ic.object_id = c.object_id AND ic.column_id = c.column_id
+           JOIN INFORMATION_SCHEMA.COLUMNS isc
+           ON OBJECT_ID(isc.TABLE_SCHEMA + '.' + isc.TABLE_NAME) = i.object_id
+           AND isc.COLUMN_NAME = c.name
+           LEFT JOIN [hardware].[Transl_stovpci2] T 
+           ON LOWER(c.name) = LOWER(T.eng_namestovp) AND LOWER(T.table_name) = LOWER('{target_table}')
+           WHERE i.object_id = OBJECT_ID('{target_table}')
+           AND i.type_desc = 'NONCLUSTERED'
+           ORDER BY CASE T.ukr_namestovp
+             WHEN N'Назва товару' THEN 1
+             WHEN N'Артикул' THEN 2
+             WHEN N'Код вендора' THEN 3
+           END  ;"""
+        return self.execute_query(query)
+
+    def get_only_nonclusindex(self, table = None):  # Отримуємо назви всіх стовпців на Укр, що входять до складу тільки  nonclustered індексів в таблиці і все
+        target_table = self._get_target_table(table)
+        query =f"""SELECT T.ukr_namestovp, isc.DATA_TYPE AS DataType,
+            COALESCE(isc.CHARACTER_MAXIMUM_LENGTH, COLUMNPROPERTY(i.object_id, c.name, 'precision')) AS [Length]
+            FROM sys.indexes i JOIN sys.index_columns ic 
+            ON i.object_id = ic.object_id AND i.index_id = ic.index_id
+            JOIN sys.columns c ON ic.object_id = c.object_id AND ic.column_id = c.column_id
+            JOIN INFORMATION_SCHEMA.COLUMNS isc
+            ON OBJECT_ID(isc.TABLE_SCHEMA + '.' + isc.TABLE_NAME) = i.object_id
+            AND isc.COLUMN_NAME = c.name
+            LEFT JOIN [hardware].[Transl_stovpci2] T 
+            ON LOWER(c.name) = LOWER(T.eng_namestovp) AND LOWER(T.table_name) = LOWER('{target_table}')
+            WHERE i.object_id = OBJECT_ID('{target_table}')
+            AND i.type_desc = 'NONCLUSTERED'
+            AND i.is_primary_key = 0        -- виключає Primary Key
+            AND i.is_unique = 0             -- виключає і UNIQUE INDEX, і UNIQUE CONSTRAINT
+            AND i.is_unique_constraint = 0  -- додаткова перевірка на UNIQUE CONSTRAINT
+            AND i.has_filter = 0            -- виключає фільтровані індекси (WHERE ...), якщо потрібно
+            AND ic.is_included_column = 0 ;"""
+        return self.execute_query(query)
+         
+       
     def get_foreignkey(self, table = None):    # Отримуємо 1) - назву стовпця з властивістью Foreign key і 2) - назву стовпця на який 1 стовпець зсилається
         target_table = self._get_target_table(table)
         query = f"""SELECT COL_NAME(fc.parent_object_id, fc.parent_column_id) AS ColumnName,
@@ -217,7 +261,7 @@ class  WorkDB:   # Базовий клас, працює із бд, надсил
         target_table = self._get_target_table(table)
         query = f"""SELECT T.ukr_namestovp, C.DATA_TYPE, COALESCE(C.CHARACTER_MAXIMUM_LENGTH, 
              COLUMNPROPERTY(OBJECT_ID(C.TABLE_SCHEMA + '.' + C.TABLE_NAME), C.COLUMN_NAME, 'precision')) as [Length] 
-             FROM INFORMATION_SCHEMA.COLUMNS C LEFT JOIN [hardware].[Transl_stovpci2] T
+             FROM INFORMATION_SCHEMA.COLUMNS C INNER JOIN [hardware].[Transl_stovpci2] T
              ON LOWER(C.COLUMN_NAME) = LOWER(T.eng_namestovp) AND LOWER(T.table_name) = LOWER('{target_table}')
              WHERE (C.TABLE_SCHEMA + '.' + C.TABLE_NAME) = '{target_table}'
              AND COLUMNPROPERTY(OBJECT_ID(C.TABLE_SCHEMA + '.' + C.TABLE_NAME), C.COLUMN_NAME, 'IsIdentity') = 0
@@ -240,7 +284,7 @@ class ZaputuCategoriesDB(WorkDB):   # наслідує клас WorkDB і міс
         # Безпечно дістаємо cat_id. Якщо args порожній (наприклад, викликали вручну), ставимо None
         if args:
             id = args[0]
-        else: id = None    
+        else: id = None    # Якщо не передано аргументів то 
         if id is not None:  # Якщо ID передано, фільтруємо підкатегорії по Parentid
             query = f"SELECT Catid, Catname FROM {self._name_table} WHERE Parentid = ?;"
             return self.execute_query(query, id) # передаємо cat_id як параметр запиту
@@ -269,11 +313,17 @@ class ZaputuProductDB(WorkDB):  # наслідує клас WorkDB і місти
     
     def get_artuk_zartuk(self, *args): # виводить артикул, зовн_артикул
         if args:
-           id = args[0]
-        else: id = None    
-        if id is not None:  # Якщо ID передано,   
+           id = args[0]  
+        else: id = None     # Якщо аргументів нема то і нема id
+        if id:  # Якщо ID передано, тобто ID існує   
             query = f"""SELECT [Artukyl], [ZArtukyl] FROM {self._name_table} WHERE [Prodid] = ?;"""
-            return self.execute_onequery(query, (id,))
+            result = self.execute_onequery(query, (id,))
+            if result is None or len(result) < 2: # якщо result немає або довжина < за 2 елемети
+                return (None, None)
+            return result
+        else: # ID немає
+            return (None, None)
+        
     # Цей метод виводить всі характеристики продукта з двох таблиць згідно тексту який ввів користув в полі пошуку Search
     def get_product_details_by_search(self, all_columns, depend_table, cortege_fk_prim_key, query_text, eng_criteria):
         query = f"""SELECT {all_columns} FROM {self._name_table} AS m INNER JOIN 

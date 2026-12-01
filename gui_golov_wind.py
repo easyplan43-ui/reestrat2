@@ -222,7 +222,7 @@ class MainWindow(QMainWindow):  # Работает как «сборщик»
         self.hor_layout.addWidget(self.submenu)              #  Добавляем  саме підменю яке походить від Продажі, Склад, закупки і т. д.
         self.hor_layout.addWidget(self.vkladku_in_mainwind)  #  Добавляем вкладки які утворюються після натискання на submenu
         self.controller = Controller(self)       #  Cтворюєм новий обєкт класса Controller, передавая йому обєкт MainWindow, щоб контрол керував вікном MainWindow
-
+      
 class UpperMenu(QMenuBar):    # Створюємо строку меню, та що в горі: Файл, Правка, Операции, Сервис 
     def __init__(self, parent=None):
         super().__init__(parent)

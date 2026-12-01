@@ -1,5 +1,5 @@
 import sys, os
-from PyQt6.QtWidgets import QApplication, QDialog
+from PyQt6.QtWidgets import QApplication, QDialog, QWidget
 from gui_golov_wind import LoginWindow, MainWindow
 def main():
     # Установка атрибута масштабирования

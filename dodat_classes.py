@@ -1,5 +1,5 @@
 from PyQt6.QtWidgets import QTableWidgetItem, QHeaderView, QMessageBox, QWidget, QHBoxLayout, QComboBox, QTableWidget, QFormLayout, QLineEdit, QPushButton, QScrollArea
-from PyQt6.QtWidgets import QVBoxLayout, QCheckBox, QDateEdit, QCompleter
+from PyQt6.QtWidgets import QVBoxLayout, QCheckBox, QDateEdit, QCompleter, QSizePolicy
 from PyQt6.QtCore import Qt, QDate, QRegularExpression, pyqtSignal, QObject, QEvent, QTimer # для спілкування обєктів між собою для сигналів і випад списків
 from PyQt6.QtGui import QRegularExpressionValidator
 from decimal import Decimal
@@ -180,6 +180,9 @@ class VupadSpusokManager(QWidget): # Створює наповнює випад 
         self.default_item = default_item        # для тексту підказки
         self.layout = QHBoxLayout(self)         # створ горизон макет
         self.vupad_spusok = QComboBox()         # створ реальний випад список
+        self.vupad_spusok.setSizeAdjustPolicy(QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon) # не розтяг спивок під найдовш текст
+        self.vupad_spusok.setMinimumContentsLength(16)  # мінімум 16 символів видно завжди
+        self.vupad_spusok.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed) # розтягуватися на всю доступну ширину екрана, але не вилазити за нього
         self.vupad_spusok.setEditable(True)     # Дозволяє вводити текст користувачу, вмонтовуємо тескт поле QLineEdit в середину вип. списку
         self.vupad_spusok.setInsertPolicy(QComboBox.InsertPolicy.NoInsert) # щоб в кінець списка не додалося той текст із помилкою який ввів корист
         self.layout.addWidget(self.vupad_spusok)  # запих випад список в середину макета layout
@@ -223,7 +226,7 @@ class VupadSpusokManager(QWidget): # Створює наповнює випад 
 
     def add_items(self, *args):   # ПОЛІМОРФІЗМ працює як із статичними даними в памяті так і з SQL, добавл до випад списку дефолтний і нові значення
         self.vupad_spusok.blockSignals(True)  # виключ сигнал currentIndexChanged, щоб при clear або заповн не запускати інші функц які реагують
-        self.vupad_spusok.clear()   # очистка перед завантаженням нових зн
+        self.vupad_spusok.clear()   # очистка перед завантаженням нових значень
         self.vupad_spusok.addItem(self.default_item, None)  # додаємо дефолт текст до початку із прихов даними - None
         if self.peredana_func is None:  # Якщо функція не передана то -
             self.vupad_spusok.blockSignals(False)  # роєзблуковуємо віджет
@@ -232,7 +235,7 @@ class VupadSpusokManager(QWidget): # Створює наповнює випад 
            data_list = self.peredana_func(*args)  # динам виклик функц посилання на яку збереж у peredana_func
            if data_list: # список кортежів [(7, 'Брокер'), (1, 'Клієнт'), (5, 'Комітент'), (4, 'Перевізник'),...
              name_for_search = []  # цей список створ для completer бо він вміє працюв лише із текстов рядком str
-             for item in data_list:
+             for item in data_list: # в списку кортежів, item - це кортеж
                 try:
                     if len(item) > 1:         # Оскільки pyodbc.Row веде себе як список, просто перевіряємо довжину
                         name = str(item[1])   # Якщо елементів більше 1, беремо саме другий (індекс 1):  'Брокер', 'Клієнт'
@@ -261,8 +264,8 @@ class VupadSpusokManager(QWidget): # Створює наповнює випад 
         
 class TablManager(QTableWidget):  # Клас по роботі із таблицями, її шабками, заповнення даними із бд, вкл/викл сортуванння по стовпцях     
     def __init__(self, sortyvatu = False):   
-        self.sortyvatu = sortyvatu    # де sortyvatu - це флажок який каже чи таблицю можна сортувати чи ні 
         super().__init__() # виклик конструкт батьківського класу із методу __init__ дочір класу, бо хочу доповнити функціонал батька тут у нащад
+        self.sortyvatu = sortyvatu    # де sortyvatu - це флажок який каже чи таблицю можна сортувати чи ні 
         self.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Stretch)
         self.setSortingEnabled(self.sortyvatu)
             
@@ -311,6 +314,22 @@ class TablManager(QTableWidget):  # Клас по роботі із таблиц
     def clear_table(self):     # Робить повне очищення таблиці 
         self.setRowCount(0)
 
+class NakladTablManager(TablManager):   # Дочірн клас УСПАДКОВУЄ від TablManager все , і додатково вміє рахувати суму стовпців
+    signal_tot_sum = pyqtSignal(float) # сигнал передає нову суму колонки на ззовні  
+    def __init__(self, colom_with_sum, sortyvatu = False): # Конструкт дочірнього класу
+        super().__init__(sortyvatu=sortyvatu) # Виклик конструктор батьківського класу із передачею значен sortyvatu від дитини до батька
+        self.colom_with_sum = colom_with_sum  # номер колонки із сумою
+
+    def get_colom_sum(self): # Рахує суму стовпця
+        total = 0.0
+        for radok in range(self.rowCount()): # проходимся по рядках таблиці
+            komirka = self.item(radok, self.colom_with_sum)
+            if komirka is not None:   # Якщо комірка не пуста
+                val = komirka.data(Qt.ItemDataRole.EditRole) # дістаємо значення ціни із комірки
+                if isinstance(val, (int, float)): 
+                    total = val + total
+        return round(total, 2)       
+         
 class DictManager:   # Клас-помічник по роботі із
     @staticmethod  # він статич бо не корист ніякими методами і атрибутами класу     //tested//
     def form_dictionary(list_kortegiv): # Універ метод, перетвор список кортежів різної кількості елем в словник
