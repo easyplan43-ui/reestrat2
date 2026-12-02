@@ -15,8 +15,9 @@ class BasicZakyp(QMainWindow):       #      Універс. Батьківськ
         self.list_widgets = []
         self.cat_tag = None   #  Це тег взятий з табл: Categories, щоби знати яку вибирати табл: Memory_det, Processor_det, ....
         self.pered_func_stovp = None  # для передачі назви методу, який зверт до бд і витягає назви потрібних стовп для кожного доч класу різні
-        #self.dict_stovp_zalush = {} # Словник типу {'Артикул': {'name': 'artukyl', 'type': 'varchar', 'size': 25}, для таблиці Залишків
         self.dict_stovp_name = {}  # Словник типу {'Артикул': {'name': 'artukyl', 'type': 'varchar', 'size': 25}, для таблиці Цін
+        self.dict_stovp_unique = {}
+        self.dict_stovp_zalush = {} # Словник типу {'Артикул': {'name': 'artukyl', 'type': 'varchar', 'size': 25}, для таблиці Залишків
         self.dict_ext_widgets = {}  # Словник для зберігання {Назва_стовпця: <widget>}
         QApplication.instance().setStyleSheet(STOCK_STYLE)   # Встановлюємо стиль із файлу стилів
         self.data_komirka = CellDataManag()   # створюєм екземпл по роботі із коміркою виводу і вибору дати накладної
@@ -195,17 +196,17 @@ class IncomeTovar(BasicZakyp):    #----------------  дочір клас Реа�
             if not prod_data or prod_data is None:
                 return False 
             self.pered_func_stovp = self.ekzemp_product.get_stovpci_unique # у зміну pered_func_stovp зберіг посилання на саму функцію
-            dict_stovp_unique = self._get_spusok_stovp_transl(Table_main_product)  # {'Артикул': {'name': 'Artukyl', 'type': 'varchar', 
+            self.dict_stovp_unique = self._get_spusok_stovp_transl(Table_main_product)  # {'Артикул': {'name': 'Artukyl', 'type': 'varchar', 
             self.pered_func_stovp = self.ekzemp_product.get_neccess_stovpci_and_typejoin    
-            dict_stovp_zalush = self._get_spusok_stovp_transl(Table_nakladdet) # дістаємо назви полів Кількість, Ціна, Сума 
-            if not dict_stovp_unique or not dict_stovp_zalush:
+            self.dict_stovp_zalush = self._get_spusok_stovp_transl(Table_nakladdet) # дістаємо назви полів Кількість, Ціна, Сума 
+            if not self.dict_stovp_unique or not self.dict_stovp_zalush:
                  logger_db_conn.error(f"Не сформований словник для таблиці: {Table_main_product} або {Table_nakladdet}") 
                  DialogWindow.form_dialog_wind("Помилка", f"Не сформований словник для таблиці: {Table_main_product} або {Table_nakladdet}", QMessageBox.Icon.Warning)
                  return False
-            union_dict_NAK = DictManager.union_dicts(self.dict_stovp_name, dict_stovp_unique) # diction with name, artukyl, kode
-            union_dict_comp = DictManager.union_dicts(union_dict_NAK, dict_stovp_zalush) # diction with name, artukyl, kode, kilkist, cina, suma
+            union_dict_NAK = DictManager.union_dicts(self.dict_stovp_name, self.dict_stovp_unique) # diction with name, artukyl, kode
+            union_dict_comp = DictManager.union_dicts(union_dict_NAK, self.dict_stovp_zalush) # diction with name, artukyl, kode, kilkist, cina, suma
             
-            list_artuk_ukr = list(dict_stovp_unique) #  Беремо ключі і кладемо в список укр назв стовпців ['Артикул', 'Код вендора']
+            list_artuk_ukr = DictManager.get_list_by_key(self.dict_stovp_unique, None, target = 'ukr') # Беремо ключі і кладемо в список укр назв стовпців
             
             dict_ext_widgets1 = {} # створ пустий словник віджетів типу ReadOnly щоб було куди додавати елементи
             
@@ -224,24 +225,24 @@ class IncomeTovar(BasicZakyp):    #----------------  дочір клас Реа�
             return True
                
     def show_recent_date(self, users_data):  # Виводить дані які вводить корист щоразу у таблицю виводу на екран
-            list_ukr_namestovp = DictManager.get_list_by_key(self.dict_stovp_name, self.dict_stovp_zalush, target = 'ukr')  # беремо назви стовпців в обох словниках і склад список укр назв стовпців
-            if list_ukr_namestovp: # Якщо існує список укр стовп із 2-х табл типу: ['Артикул', 'Назва товару', 'Опис', 'Кількість', 'Ціна', 'Створено', "Роз'єм/Сокет", 'Чипсет', 'Форм-фактор', 'Кількість слотів']
-                if not users_data: # Якщо немає 
-                    self.ekzemp_table.clear_table()   # Все строки, которые были в таблице, мгновенно удаляются
-                    DialogWindow.form_dialog_wind("Помилка", f"Не вдалося прочитати дані із таблиці: {Table_ostatku}", QMessageBox.Icon.Warning)
-                    return  # Виходимо з функції, бо немає даних з бази немає подальшого сенсу                         
-                self.ekzemp_table.set_headers(list_ukr_namestovp) # Встанов кількість стовпців і їх назви (шабку таблиці)
-                self.ekzemp_table.fill_table(users_data, bagatovum=False)  #  Заповнення таблиці даними, False тому що простий список
-                WorkwithWidgets.show_widgets(self.list_widgets)  # Виклик статич метод в класі WorkwithWidgets, який показує віджети
-            else: 
-                logger_db_conn.error(f"Не сформовано список українських назв стовпців")
-                DialogWindow.form_dialog_wind("Помилка", f"Не сформовано список українських назв стовпців", QMessageBox.Icon.Warning)
-                return [] 
+        if not users_data: # Якщо Користувач не ввів дані в поля вводу 
+            return False
+        list_ukr_namestovp = DictManager.get_list_by_key(self.dict_stovp_name, self.dict_stovp_unique, target = 'ukr')  # беремо назви стовпців в обох словниках і склад список укр назв стовпців
+        if list_ukr_namestovp: # Якщо існує список укр стовп із 2-х табл типу: ['Артикул', 'Назва товару', 'Опис', 'Кількість',,,,]
+            self.ekzemp_table.set_headers(list_ukr_namestovp) # Встанов кількість стовпців і їх назви (шабку таблиці)
+            self.ekzemp_table.fill_table(users_data, bagatovum=False)  #  Заповнення таблиці даними, False тому що простий список
+            WorkwithWidgets.show_widgets(self.list_widgets)  # Виклик статич метод в класі WorkwithWidgets, який показує віджети
+            return True
+        else: 
+            logger_db_conn.error(f"Не сформовано список українських назв стовпців для таблиці {Table_main_product}")
+            DialogWindow.form_dialog_wind("Помилка", f"Не сформовано список українських назв стовпців", QMessageBox.Icon.Warning)
+            return False 
                   
     def get_userdata_from_form(self, data_user): #  метод викликается автомат, коли у формі вводу натискають 'Внести' і дані перевірені і він отрим дані з форми вводу
                # Цей метод є ПІДПИСАНИМ на сигнал signal_dict із класу FormaVvody
                 list_user_val = DictManager.get_list_from_val_dict(data_user) # виклик статич метод що вертає список даних які ввів користувач типу ['val1', 'val2', val3]
                 self.show_recent_date(list_user_val)
+
                 #self.prepare_to_insert(list_user_val)   # це передача  list_user_val через метод-заглушку peredacha_list на дочірній клас 
 
              

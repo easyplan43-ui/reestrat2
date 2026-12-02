@@ -52,7 +52,7 @@ class FormaVvody(QWidget):  # клас по роботі з полем ввод�
                 self.text_forma_vvody.addRow("", pole_vvody)    # додаємо його в макет БЕЗ лівого підпису (передаємо порожній рядок "")
             else:      # Для всіх інших віджетів (наприклад, QLineEdit) залишаємо стандартний підпис із двокрапкою                 
                 self.text_forma_vvody.addRow(f"{key}:", pole_vvody)
-            self.dict_input[key] = pole_vvody  # зберіг кожне поле у словнику щоб не втратити доступ до поля, це словник з ключем - назва поля  а значен - сам віджет QLineEdit
+            self.dict_input[key] = pole_vvody  # зберіг кожне поле у словнику за ключем щоб не втратити доступ до поля
                           
         self.btn = QPushButton("Внести")
         self.btn.setFixedWidth(120)
@@ -65,37 +65,34 @@ class FormaVvody(QWidget):  # клас по роботі з полем ввод�
             return    # зупиняємо роботу
         self.signal_dict.emit(users_data)   # активуємо наш сигнал і передаємо словник users_data усім хто на нього підписався
         # Очищаємо поля вводу 
-        for name, field in self.dict_input.items():
+        for name, field in self.dict_input.items(): # items перетвор словник на (ключ, значення)
            if isinstance(field, VupadSpusokManager):
-              field.vupad_spusok.setCurrentIndex(0) # Скидаємо випадаючий список на найперший елемент (зазвичай це індекс 0)
+              pass
+              #field.vupad_spusok.setCurrentIndex(0) # Скидаємо випадаючий список на найперший елемент (зазвичай це індекс 0)
            elif isinstance(field, CheckBoxManager): 
                field.setChecked(True)                 #  Скидаємо прапорець в True 
-           #elif isinstance(field, QLineEdit) and field.isReadOnly(): # Не очищаємо поле із властив ReadOnly
-            #   continue    
+           elif isinstance(field, QLineEdit) and field.isReadOnly(): # Не очищаємо поле із властив ReadOnly
+               continue    
            else:
               field.clear()     # Для звичайних полів QLineEdit просто очищаємо текст
                
     def receive_users_data_check_empty(self):   # Отримує користувацькі дані з форми вводу, перевіряє на пусті поля,
-        list_empty_fields = []
-        valid_dict = {}
-        for name, field in self.dict_input.items(): # отрим дані від корист та фіксуємо пусті поля: де name = Назва точки, field = <PyQt6.QtWidgets.QLineEdit object at 0x000001C5B61477F0>  
+        list_empty_fields = [] # список пустих полів
+        valid_dict = {} 
+        for name, field in self.dict_input.items(): # отрим дані від корист та фіксуємо пусті поля: де name = Назва товару, field = <PyQt6.QtWidgets.QLineEdit object at 0x0000010>  
             if isinstance(field, VupadSpusokManager): # якщо field належить до класу VupadSpusokManager
                 raw_data = field.get_curr_data()  # виклик метод класу VupadSpusokManager який повертає вибране корист значення в випад списку 
-                if isinstance(raw_data, list) and raw_data:   # Якщо text_val є списком і він не пустий, беремо перший елемент
-                    valid_dict[name] = raw_data   # беремо перший елемент
-                if raw_data is None:   # text_val типу 'Склад готової продукції'
-                    raw_data = ""   # Приводимо до порожнього рядка для уніфікації
             elif isinstance(field, CheckBoxManager): # якщо field належить до класу CheckBoxManager, це клас по роботі із прапорцями
                 # Для чекбокса пустих значень не буває (він або True, або False)
                 valid_dict[name] = field.get_value()  # зверт до методу класу CheckBoxManager щоб дізнатися стан прапорця True/False
                 continue      # Одразу переходимо до наступного віджета, пропускаючи перевірку на порожнечу
-            else:     
-                raw_data = field.text().strip()     # Звичайне поле QLineEdit
-            
-            if not raw_data:   # Перевірка на порожнечу для текстових полів та випад списків
-                list_empty_fields.append(name)  # де empty_fields = ['Опис', "Тип пам'яті"] - це назви тих полів які корист не заповнив
-            else:    
-                valid_dict[name] = raw_data   # де text_val - це те значення, що корист ввів в поле вводу  
+            else:  # Звичайне поле QLineEdit    
+                raw_data = field.text().strip()
+                       
+            if not raw_data:   # Якшо юзер не вибрав щось у випад списку або не ввів даних у поле вводу
+                list_empty_fields.append(name)  # до списку пустих полів додаємо назви тих полів які корист не заповнив
+            else:  # Якшо юзер вибрав або ввів   
+                valid_dict[name] = raw_data   # в словник по ключу вказує на дані які юзер або вибрав у вип списку або ввів у полі вводу   
         
         if list_empty_fields:   # якщо є пості поля що незаповнив користувач
             QMessageBox.warning(self, "Попередження", "Всі поля мають бути заповнені!") 
@@ -193,7 +190,7 @@ class VupadSpusokManager(QWidget): # Створює наповнює випад 
 
     def _handle_change(self):  # внутрішній «обробник», який спрацьовує, коли ти вибираєш новий пункт у випадаючому списку
         data = self.vupad_spusok.currentData()  # data типу: [3, 'Процесори', 'cpu'] або [5, 'AMD Ryzen']
-        self.signal_select_val.emit(data) # Сигнал signal_select_val передає дані в той  метод який підключ до сигналу changed десь в зовн коді
+        self.signal_select_val.emit(data) # Сигнал signal_select_val передає дані в той  метод який підключ до сигналу  десь в зовн коді
 
     def _on_click_defaulttext(self):  #  Перехоплює клік мишкою по дефолтному тексту у випад списку та очищає текст для вводу
         line_edit = self.vupad_spusok.lineEdit() # дістаєм прихов текстове поле всередині випад списку
@@ -237,7 +234,7 @@ class VupadSpusokManager(QWidget): # Створює наповнює випад 
              name_for_search = []  # цей список створ для completer бо він вміє працюв лише із текстов рядком str
              for item in data_list: # в списку кортежів, item - це кортеж
                 try:
-                    if len(item) > 1:         # Оскільки pyodbc.Row веде себе як список, просто перевіряємо довжину
+                    if len(item) > 1:         # Оскільки pyodbc.Row веде себе як список, просто перевіряємо довжину кортежу
                         name = str(item[1])   # Якщо елементів більше 1, беремо саме другий (індекс 1):  'Брокер', 'Клієнт'
                     else:
                         name = str(item[0])   # беремо перший елемент - це id із бд
@@ -362,8 +359,8 @@ class DictManager:   # Клас-помічник по роботі із
             list_val.append(value) 
         return  list_val   # повертає словник [value1, value2, ...]
     
-    @staticmethod
     #  ось так вигляд виклик: DictManager.get_list_by_key(self.dict_tabl, None, target = 'ukr') - якщо немає другого словника
+    @staticmethod
     def get_list_by_key(dict_main, dict_dep, target): # служб унів метод на вхід прймає 1/2 словники типу  {'Артикул': {'type': 'varchar', 'size': 25}, 'Назва товару': {'type': 'nvarchar', 'size': 50},
         # якщо два то обєднує іх в один словн, потім витягує із обєдн/одинар словника значення які я вказую в парам target і всі ці значення складає в новий список 
        if dict_dep is None:   # Якщо другий словник не передали, робимо його порожнім словником
@@ -378,6 +375,24 @@ class DictManager:   # Клас-помічник по роботі із
            return [val[2] for val in dict_main.values()] + [val[2] for val in dict_dep.values()]
        else: 
            return []  
+
+    @staticmethod 
+    def get_list_by_key2(*dicts: dict, target: str | int = 'ukr'): #  служб унів метод на вхід прймає любу к-сть словників виду:
+        # {'Артикул': {'type': 'varchar', 'size': 25}, 'Назва товару'.....  і повертає список значень за параметром target
+        combined = {}
+        for d in dicts:
+           if d:
+              combined.update(d)
+        if target in ('key', 'ukr'):
+           return list(combined.keys())
+        index_map = {
+           0: 0, 'eng': 0,
+           1: 1, 'type': 1,
+           2: 2, 'size': 2}
+        if target in index_map:
+           idx = index_map[target]
+           return [val[idx] for val in combined.values() if isinstance(val, (tuple, list)) and len(val) > idx]
+        return []
        
     @staticmethod
     # Для укр_назви_стовпця видати - анл_назву стовпця, де param - це укр_назва_стовпця

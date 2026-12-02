@@ -343,3 +343,7 @@ e:\python_programs\proj_reestrat\users_roles.yaml
 2026-11-26 21:18:02 - ERROR - [LogCheckDBConn] - Не вдалося виконати запит до: hardware.Products . Детали: ("A TVP's rows must be Sequence objects.", 'HY000')
 2026-12-01 00:47:01 - ERROR - [LogCheckDBConn] - Не вдалося виконати запит до: hardware.Products . Детали: ('42000', "[42000] [Microsoft][ODBC Driver 18 for SQL Server][SQL Server]Incorrect syntax near ')'. (102) (SQLExecDirectW)")
 2026-12-01 00:47:01 - ERROR - [LogCheckDBConn] - Для таблиці: docum.Nakladna_det отримано пустий результат: [] 
+2026-12-01 22:24:01 - ERROR - [LogCheckDBConn] - Не сформований словник для таблиці: hardware.Products або docum.Nakladna_det
+2026-12-01 22:24:07 - ERROR - [LogCheckDBConn] - Не сформований словник для таблиці: hardware.Products або docum.Nakladna_det
+2026-12-01 22:24:19 - ERROR - [LogCheckDBConn] - Не сформований словник для таблиці: hardware.Products або docum.Nakladna_det
+2026-12-01 22:24:28 - ERROR - [LogCheckDBConn] - Не сформований словник для таблиці: hardware.Products або docum.Nakladna_det

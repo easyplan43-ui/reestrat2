@@ -170,23 +170,23 @@ class  WorkDB:   # Базовий клас, працює із бд, надсил
     def get_stovpci_nonclindex(self, table = None): # Отримуємо назви всіх стовпців на Укр, що входять до складу nonclustered індексів в таблиці
         target_table = self._get_target_table(table)
         query =f"""SELECT T.ukr_namestovp, isc.DATA_TYPE AS DataType,
-           COALESCE(isc.CHARACTER_MAXIMUM_LENGTH, COLUMNPROPERTY(i.object_id, c.name, 'precision')) AS [Length]
-           FROM sys.indexes i JOIN sys.index_columns ic 
-           ON i.object_id = ic.object_id AND i.index_id = ic.index_id
-           JOIN sys.columns c 
-           ON ic.object_id = c.object_id AND ic.column_id = c.column_id
-           JOIN INFORMATION_SCHEMA.COLUMNS isc
-           ON OBJECT_ID(isc.TABLE_SCHEMA + '.' + isc.TABLE_NAME) = i.object_id
-           AND isc.COLUMN_NAME = c.name
-           LEFT JOIN [hardware].[Transl_stovpci2] T 
-           ON LOWER(c.name) = LOWER(T.eng_namestovp) AND LOWER(T.table_name) = LOWER('{target_table}')
-           WHERE i.object_id = OBJECT_ID('{target_table}')
-           AND i.type_desc = 'NONCLUSTERED'
-           ORDER BY CASE T.ukr_namestovp
-             WHEN N'Назва товару' THEN 1
-             WHEN N'Артикул' THEN 2
-             WHEN N'Код вендора' THEN 3
-           END  ;"""
+            COALESCE(isc.CHARACTER_MAXIMUM_LENGTH, COLUMNPROPERTY(i.object_id, c.name, 'precision')) AS [Length]
+            FROM sys.indexes i JOIN sys.index_columns ic 
+            ON i.object_id = ic.object_id AND i.index_id = ic.index_id
+            JOIN sys.columns c 
+            ON ic.object_id = c.object_id AND ic.column_id = c.column_id
+            JOIN INFORMATION_SCHEMA.COLUMNS isc
+            ON OBJECT_ID(isc.TABLE_SCHEMA + '.' + isc.TABLE_NAME) = i.object_id
+            AND isc.COLUMN_NAME = c.name
+            LEFT JOIN [hardware].[Transl_stovpci2] T 
+            ON LOWER(c.name) = LOWER(T.eng_namestovp) AND LOWER(T.table_name) = LOWER('hardware.products')
+            WHERE i.object_id = OBJECT_ID('hardware.products')
+            AND i.type_desc = 'NONCLUSTERED'
+            AND i.is_primary_key = 0       
+            AND i.is_unique = 1            
+            AND i.is_unique_constraint = 0  
+            AND i.has_filter = 0           
+            AND ic.is_included_column = 0 ;  """
         return self.execute_query(query)
 
     def get_only_nonclusindex(self, table = None):  # Отримуємо назви всіх стовпців на Укр, що входять до складу тільки  nonclustered індексів в таблиці і все
