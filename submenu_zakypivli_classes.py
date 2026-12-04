@@ -5,7 +5,8 @@ from PyQt6.QtCore import Qt
 from check_functions import search_val_in_dict
 from constants import *
 from conn_to_db import ZaputuTypepoint, ZaputuSkladu, ZaputuAgentu, ZaputuCategoriesDB, ZaputuProductDB  # клас для підключення до бд
-from dodat_classes import DialogWindow, TablManager, WorkwithWidgets, VupadSpusokManager, DictManager, CellDataManag, FormaVvody  #  звертаємося до статичних методів класів помічників, щоб не створ екземпляр класу
+#  звертаємося до статичних методів класів помічників, щоб не створ екземпляр класу
+from dodat_classes import DialogWindow, TablManager, WorkwithWidgets, VupadSpusokManager, DictManager, CellDataManag, FormaVvody, NakladTablManager  
 from registr_error import logger_db_conn   # регистрація помилок в файл
 from style import STOCK_STYLE
 # Тільки класи для реалізації підменю "Склад". Незабудь новий створюваний клас відмітити в файлі: string_to_class
@@ -14,7 +15,7 @@ class BasicZakyp(QMainWindow):       #      Універс. Батьківськ
         super().__init__()
         self.list_widgets = []
         self.cat_tag = None   #  Це тег взятий з табл: Categories, щоби знати яку вибирати табл: Memory_det, Processor_det, ....
-        self.pered_func_stovp = None  # для передачі назви методу, який зверт до бд і витягає назви потрібних стовп для кожного доч класу різні
+        self.pered_func_stovp = None  # Це властивість із захистом, для передачі назви методу
         self.dict_stovp_name = {}  # Словник типу {'Артикул': {'name': 'artukyl', 'type': 'varchar', 'size': 25}, для таблиці Цін
         self.dict_stovp_unique = {}
         self.dict_stovp_zalush = {} # Словник типу {'Артикул': {'name': 'artukyl', 'type': 'varchar', 'size': 25}, для таблиці Залишків
@@ -29,10 +30,11 @@ class BasicZakyp(QMainWindow):       #      Універс. Батьківськ
         self.ekzemp_product = ZaputuProductDB(Table_main_product)    # Створюємо екземпляр класу для роботи з товарами  
         self.ekzemp_type_kontr = ZaputuTypepoint(table_type)         # Створ екземпляр класу для роботи з типами точок/контрагентів, передаючи назву таблиці
         self.ekzemp_vupad_spusok_catprod  = VupadSpusokManager(self.ekzemp_cat_prod.get_category_and_id, "Виберіть категорію товара") # Створ екземп класу по роботі з випад списками
-        self.ekzemp_vupad_spusok_subcat   = VupadSpusokManager(self.ekzemp_cat_prod.get_subcategory_by_id, "Виберіть підкатегорію товара")  # не передаємо метод а наразі None передаємо, а дальше передамо назву потр методу 
+        self.ekzemp_vupad_spusok_subcat   = VupadSpusokManager(self.ekzemp_cat_prod.get_subcategory_by_id, "Виберіть підкатегорію товара")  
         self.ekzemp_vupad_spusok_product  = VupadSpusokManager(self.ekzemp_product.get_product_short_detail, "Виберіть сам товар")
         self.ekzemp_forma_vvody           =  FormaVvody()   # поле вводу разом із кнопкою, але сигнал для кнопки є в класі FormaVvody
-        self.ekzemp_table            = TablManager(sortyvatu = True)   # Створ екземп класу по роботі із таблицею відображення інфи на екрані
+        #self.ekzemp_table            = TablManager(sortyvatu = True)   # Створ екземп класу по роботі із таблицею відображення інфи на екрані
+        self.ekzemp_table = NakladTablManager(5, sortyvatu = True)
         
         self.central_widget = QWidget()  # Головний віджет
         self.setCentralWidget(self.central_widget)
@@ -50,10 +52,22 @@ class BasicZakyp(QMainWindow):       #      Універс. Батьківськ
         self.middle_layout.addLayout(self.right_outputmid_layout, 2)   # Додаємо праву центр панель до Найбільш центр макет 
         self.main_layout.addLayout(self.foot_layout)  # додаємо нижній макет із кнопками до головного макету
 
+    @property
+    def pered_func_stovp(self):  # виклик автоматично при операції читання, наприкл if self.pered_func_stovp is None:  
+        return self._pered_func_stovp  # де  _pered_func_stovp йде із _ бо це внутр назва - сховище
+
+    @pered_func_stovp.setter   
+    def pered_func_stovp(self, func): # виклик автоматично при операц = десь в коді, наприкл  self.pered_func_stovp = якась_функція
+        if func is not None and not callable(func): # якщо щось передано і воно/вона не викликається
+           logger_db_conn.error("Не задано pered_func_stovp, або ця функція не викликається.")
+           self._pered_func_stovp = None
+        else:   
+            self._pered_func_stovp = func # у внутр зміну кладемо назву якоїсь функції(методу)
+
     def _get_spusok_stovp_transl(self, tablename):  # //not tested that variant// для конкр таблиці дістає Словник стовпців, які треба перек на україн і вивести в таблицю на екран
-            if not callable(getattr(self, 'pered_func_stovp', None)): # Якщо pered_func_stovp не задано або не є викликаємою функцією
-                logger_db_conn.error("Не задано pered_func_stovp, або ця функція не викликається.")
-                return {} 
+            if self.pered_func_stovp is None:  # тобто викликаєм @property
+                logger_db_conn.error("Не задано pered_func_stovp.")
+                return {}
             try:
                if tablename is None: #  Не передано назву таблиці
                    list_kort= self.pered_func_stovp() # дочір класи перед різні назви методів, щоб витягнути різні стовпці із бд типу: [('Артикул', 'artukyl', 'varchar', 25), ('Назва товару', 'nazva_tov', 'nvarchar', 50),
@@ -72,7 +86,7 @@ class BasicZakyp(QMainWindow):       #      Універс. Батьківськ
             return result
             # повертаємо словник типу : {'Артикул': ('artukyl', 'varchar', 25), 'Назва товару': ('nazva_tov', 'nvarchar', 50), 'Опис': ('description', 'nvarchar', 200),    
 
-class IncomeTovar(BasicZakyp):    #----------------  дочір клас Реалізує вкладку  - надходження товару ---------------------------- 
+class IncomeTovar(BasicZakyp):    #----------------  ДОЧІРНІЙ клас реалізує вкладку  - надходження товару ---------------------------- 
     def __init__(self):
         super().__init__(Table_typeagent)   # Виконати спочатку все що є в конструкторі базового класу, тобто запускаєм констр базового класу спочатку
         self._init_ui() # виклик початк методу з базового класу  дає дизайн і вигляд кнопок, випадаючих списків
@@ -103,7 +117,7 @@ class IncomeTovar(BasicZakyp):    #----------------  дочір клас Реа�
 
         self.left_inputmid_layout.addWidget(self.ekzemp_vupad_spusok_catprod)
         self.left_inputmid_layout.addWidget(self.ekzemp_vupad_spusok_subcat)
-        self.left_inputmid_layout.addWidget(self.ekzemp_forma_vvody)
+        self.left_inputmid_layout.addWidget(self.ekzemp_forma_vvody, 1)
         self.left_inputmid_layout.addStretch()
 
         self.right_outputmid_layout.addWidget(self.ekzemp_table)
@@ -136,6 +150,8 @@ class IncomeTovar(BasicZakyp):    #----------------  дочір клас Реа�
         self.ekzemp_vupad_spusok_subcat.signal_select_val.connect(self.prepare_form_tabl_forma_vvody)
         self.ekzemp_vupad_spusok_product.signal_select_val.connect(self.contin_form_tabl_forma_vvody) 
         self.ekzemp_forma_vvody.signal_dict.connect(self.get_userdata_from_form)  # тут спрац сигнал signal_dict і перед значен у ф-ю get_userdata_from_form
+        self.btn_cancel.clicked.connect(self.ekzemp_table.clear_table) # При нажаті на кнопку Cancel - очищаємо таблицу відобр даних
+        self.btn_save.clicked.connect(self.ekzemp_table.get_colom_sum) # При нажаті на кнопку Провести накладну, рахуємо суму по стовпцю
                 
     def _perevir_default(self, vupad_spus, reset_forma_vvody = False, hide_from_widg = None): # Перевіряємо чи не обрав юзер часом дефолтні значення у випад списку
          index = vupad_spus.get_curr_index() # вивод текуч індекс/номер вибраного елементу в вип_списку - 0,1,2,3,...
@@ -164,9 +180,10 @@ class IncomeTovar(BasicZakyp):    #----------------  дочір клас Реа�
                self._find_cat_tag(curr_ind, returned_val)  # щоб для випад спис із категоріями товарів встановити self.cat_tag
 
     def _find_cat_tag(self, curr_ind, data):
-         if curr_ind == 4: # якщо це випад список із категорією товарів, який має дати нам щей додатково cat_tag, наприклад cpu 
+         ind_catprod = self.list_widgets.index(self.ekzemp_vupad_spusok_catprod) # для вип спис із катег товару шукаємо поряд ном в списку
+         if curr_ind == ind_catprod: # якщо це випад список із категорією товарів, який має дати нам щей додатково cat_tag, наприклад cpu 
               if len(data) > 2: # якщо є дані типу [3, 'Процесори', 'cpu'] 
-                  self.cat_tag = data[2] 
+                  self.cat_tag = data[2]  # виклик @cat_tag.setter
            
     def prepare_form_tabl_forma_vvody(self): # підготовка формування таблиці виводу інфи або форми вводу, в залежності від дочірн класу
         result = self._perevir_default(self.ekzemp_vupad_spusok_subcat, hide_from_widg = self.ekzemp_vupad_spusok_product)
@@ -206,7 +223,7 @@ class IncomeTovar(BasicZakyp):    #----------------  дочір клас Реа�
             union_dict_NAK = DictManager.union_dicts(self.dict_stovp_name, self.dict_stovp_unique) # diction with name, artukyl, kode
             union_dict_comp = DictManager.union_dicts(union_dict_NAK, self.dict_stovp_zalush) # diction with name, artukyl, kode, kilkist, cina, suma
             
-            list_artuk_ukr = DictManager.get_list_by_key(self.dict_stovp_unique, None, target = 'ukr') # Беремо ключі і кладемо в список укр назв стовпців
+            list_artuk_ukr = DictManager.get_list_by_key2(self.dict_stovp_unique) # Беремо ключі і кладемо в список укр назв стовпців
             
             dict_ext_widgets1 = {} # створ пустий словник віджетів типу ReadOnly щоб було куди додавати елементи
             
@@ -227,10 +244,12 @@ class IncomeTovar(BasicZakyp):    #----------------  дочір клас Реа�
     def show_recent_date(self, users_data):  # Виводить дані які вводить корист щоразу у таблицю виводу на екран
         if not users_data: # Якщо Користувач не ввів дані в поля вводу 
             return False
-        list_ukr_namestovp = DictManager.get_list_by_key(self.dict_stovp_name, self.dict_stovp_unique, target = 'ukr')  # беремо назви стовпців в обох словниках і склад список укр назв стовпців
+        list_ukr_namestovp = DictManager.get_list_by_key2(self.dict_stovp_name, self.dict_stovp_unique, self.dict_stovp_zalush)  # беремо назви стовпців в обох словниках і склад список укр назв стовпців
         if list_ukr_namestovp: # Якщо існує список укр стовп із 2-х табл типу: ['Артикул', 'Назва товару', 'Опис', 'Кількість',,,,]
             self.ekzemp_table.set_headers(list_ukr_namestovp) # Встанов кількість стовпців і їх назви (шабку таблиці)
             self.ekzemp_table.fill_table(users_data, bagatovum=False)  #  Заповнення таблиці даними, False тому що простий список
+            #suma = self.ekzemp_table.get_colom_sum()
+            #print(suma)
             WorkwithWidgets.show_widgets(self.list_widgets)  # Виклик статич метод в класі WorkwithWidgets, який показує віджети
             return True
         else: 

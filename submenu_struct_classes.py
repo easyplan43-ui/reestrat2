@@ -89,7 +89,7 @@ class SkladandMarket(BasicUnion):    #----------------  дочір клас Ре
                 return # виходимо бо користув вибрав меню по замовченю у випад списку
             self.dict_stovp_main = self._get_spusok_stovp_transl(None)
             if self.dict_stovp_main: # Якщо є словник типу: {'Артикул': {'name': 'artukyl', 'type': 'varchar', 'size': 25}, 'Назва товару': {'name': 'nazva_tov', 'type': 'nvarchar', 'size': 50}
-                list_ukr_namestovp = DictManager.get_list_by_key(self.dict_stovp_main, None, target = 'ukr')  # беремо назви стовпців українською
+                list_ukr_namestovp = DictManager.get_list_by_key2(self.dict_stovp_main)  # беремо назви стовпців українською
                 if list_ukr_namestovp: # Якщо існує список укр стовп із 2-х табл типу: ['Артикул', 'Назва товару', 'Опис', 'Кількість', 'Ціна', 'Створено', "Роз'єм/Сокет", 'Чипсет', 'Форм-фактор', 'Кількість слотів']
                     rows = self.select_prod()   # беремо з бази сирий рядок типу: [('SAS-SG-360', 'Диск SAS Seagate 360 ', '2 SFF', 5, Decimal('87.00'), datetime.datetime(2026, 3, 31, 17, 16, 17, 570000), 'SAS-2', 360, 6000), і тд до кінця табл
                     if not rows:
@@ -208,7 +208,7 @@ class Contragents(BasicUnion):    #----------------  дочір клас Реа�
                 return # виходимо бо користув вибрав меню по замовченю у випад списку
             self.dict_stovp_main = self._get_spusok_stovp_transl(None)
             if self.dict_stovp_main: # Якщо є словник типу: {'Артикул': {'name': 'artukyl', 'type': 'varchar', 'size': 25}, 'Назва товару': {'name': 'nazva_tov', 'type': 'nvarchar', 'size': 50}
-                list_ukr_namestovp = DictManager.get_list_by_key(self.dict_stovp_main, None, target = 'ukr')  # беремо назви стовпців українською
+                list_ukr_namestovp = DictManager.get_list_by_key2(self.dict_stovp_main)  # беремо назви стовпців українською
                 if list_ukr_namestovp: # Якщо існує список укр стовп із 2-х табл типу: ['Артикул', 'Назва товару', 'Опис', 'Кількість', 'Ціна', 'Створено', "Роз'єм/Сокет", 'Чипсет', 'Форм-фактор', 'Кількість слотів']
                     rows = self.select_prod()   # беремо з бази сирий рядок типу: [('SAS-SG-360', 'Диск SAS Seagate 360 ', '2 SFF', 5, Decimal('87.00'), datetime.datetime(2026, 3, 31, 17, 16, 17, 570000), 'SAS-2', 360, 6000), і тд до кінця табл
                     if not rows:

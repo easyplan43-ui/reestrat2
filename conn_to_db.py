@@ -150,7 +150,8 @@ class  WorkDB:   # Базовий клас, працює із бд, надсил
 
     def get_stovpci_unique(self, table = None):  # Отримуємо назви всіх  стовпців на Укр в таблиці із властивістю UNIQUE але крім стовпця Primary key
         target_table = self._get_target_table(table)
-        query = f""" SELECT T.ukr_namestovp, c.name AS ColumnName, isc.DATA_TYPE AS DataType,
+        #query = f""" SELECT T.ukr_namestovp, c.name AS ColumnName, isc.DATA_TYPE AS DataType,
+        query = f""" SELECT T.ukr_namestovp, isc.DATA_TYPE AS DataType,
             COALESCE(isc.CHARACTER_MAXIMUM_LENGTH, COLUMNPROPERTY(i.object_id, c.name, 'precision')) AS [Length]
             FROM sys.indexes i JOIN sys.index_columns ic 
             ON i.object_id = ic.object_id AND i.index_id = ic.index_id

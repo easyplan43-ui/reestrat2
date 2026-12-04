@@ -83,7 +83,8 @@ class InsNewSklad(QMainWindow):    #   Реалізує вкладку  - "Ад�
              QMessageBox.critical(self, "Помилка", f" Помилка бд при виконанні запиту: {ex}") 
 
     def show_recent_date(self, users_data):  # Виводить дані які вводить корист щоразу у таблицю виводу
-        list_ukr_namestovp = DictManager.get_list_by_key(self.dict_tabl, None, target = 'ukr')  # беремо назви стовпців в обох словниках і склад список укр назв стовпців
+        list_ukr_namestovp = DictManager.get_list_by_key2(self.dict_tabl)  # беремо назви стовпців в обох словниках і склад список укр назв стовпців
+        #list_ukr_namestovp = DictManager.get_list_by_key(self.dict_tabl, None, target = 'ukr')  # беремо назви стовпців в обох словниках і склад список укр назв стовпців
         if list_ukr_namestovp: # Якщо існує список укр стовп із 2-х табл типу: ['Артикул', 'Назва товару', 'Опис', 'Кількість', 'Ціна', 'Створено', "Роз'єм/Сокет", 'Чипсет', 'Форм-фактор', 'Кількість слотів']
             if not users_data:
                 self.ekzemp_table.clear_table()   # Все строки, которые были в таблице, мгновенно удаляются
@@ -173,7 +174,7 @@ class InsNewAgent(QMainWindow):    #   Реалізує вкладку  - "Ад�
              QMessageBox.critical(self, "Помилка", f" Помилка бд при виконанні запиту: {ex}") 
 
     def show_recent_date(self, users_data):  # Виводить дані які вводить корист щоразу у таблицю виводу
-        list_ukr_namestovp = DictManager.get_list_by_key(self.dict_tabl, None, target = 'ukr')  # беремо назви стовпців в обох словниках і склад список укр назв стовпців
+        list_ukr_namestovp = DictManager.get_list_by_key2(self.dict_tabl)  # беремо назви стовпців в обох словниках і склад список укр назв стовпців
         if list_ukr_namestovp: # Якщо існує список укр стовп із 2-х табл типу: ['Артикул', 'Назва товару', 'Опис', 'Кількість', 'Ціна', 'Створено', "Роз'єм/Сокет", 'Чипсет', 'Форм-фактор', 'Кількість слотів']
             if not users_data:
                 self.ekzemp_table.clear_table()   # Все строки, которые были в таблице, мгновенно удаляются

@@ -132,7 +132,7 @@ class ZalushTovary(BasicSklad):    #----------------  дочір клас Реа
             return # виходимо бо користув вибрав меню по замовченю у випад списку
         self.dict_stovp_main, self.dict_stovp_depend = self._get_ukr_dict_type(Table_tag)
         if self.dict_stovp_main and self.dict_stovp_depend: # Якщо є словники типу: {'Артикул': {'name': 'artukyl', 'type': 'varchar', 'size': 25}, 'Назва товару': {'name': 'nazva_tov', 'type': 'nvarchar', 'size': 50}
-            list_ukr_namestovp = DictManager.get_list_by_key(self.dict_stovp_main, self.dict_stovp_depend, target = 'ukr')  # беремо назви стовпців в обох словник і склад список укр назв стовпців
+            list_ukr_namestovp = DictManager.get_list_by_key2(self.dict_stovp_main, self.dict_stovp_depend)  # беремо назви стовпців в обох словник і склад список укр назв стовпців
             if list_ukr_namestovp: # Якщо існує список укр стовп із 2-х табл типу: ['Артикул', 'Назва товару', 'Опис', 'Кількість', 'Ціна', 'Створено', "Роз'єм/Сокет", 'Чипсет', 'Форм-фактор', 'Кількість слотів']
                 rows = self.select_prod()   # беремо з бази сирий рядок типу: [('SAS-SG-360', 'Диск SAS Seagate 360 ', '2 SFF', 5, Decimal('87.00'), datetime.datetime(2026, 3, 31, 17, 16, 17, 570000), 'SAS-2', 360, 6000), і тд до кінця табл
                 if not rows:
@@ -290,7 +290,7 @@ class InsertTovar(BasicSklad):     #----------------  дочір клас Реа
              QMessageBox.critical(self, "Помилка", f" Помилка бд при виконанні запиту: {ex}") 
        
     def show_recent_date(self, users_data):  # Виводить дані які вводить корист щоразу у таблицю виводу
-        list_ukr_namestovp = DictManager.get_list_by_key(self.dict_stovp_main, self.dict_stovp_depend, target = 'ukr')  # беремо назви стовпців в обох словниках і склад список укр назв стовпців
+        list_ukr_namestovp = DictManager.get_list_by_key2(self.dict_stovp_main, self.dict_stovp_depend)  # беремо назви стовпців в обох словниках і склад список укр назв стовпців
         if list_ukr_namestovp: # Якщо існує список укр стовп із 2-х табл типу: ['Артикул', 'Назва товару', 'Опис', 'Кількість', 'Ціна', 'Створено', "Роз'єм/Сокет", 'Чипсет', 'Форм-фактор', 'Кількість слотів']
             if not users_data:
                 self.ekzemp_table.clear_table()   # Все строки, которые были в таблице, мгновенно удаляются

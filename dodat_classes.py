@@ -16,10 +16,12 @@ class FormaVvody(QWidget):  # клас по роботі з полем ввод�
         self.layout.setContentsMargins(0, 0, 0, 0)
         self.prokrytka = QScrollArea()            # Створюємо область прокрутки
         self.prokrytka.setWidgetResizable(True)   # Щоб форма розтягувалася по ширині
+        #  Дозволяємо області прокрутки розтягуватися максимально по ширині та висоті:
+        self.prokrytka.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding)
         self.forma_vvody = QWidget()
         self.text_forma_vvody = QFormLayout(self.forma_vvody)  #  створюємо сітку для зручного розміщення елементів у форматі «label — input_field
         self.prokrytka.setWidget(self.forma_vvody)
-        self.layout.addWidget(self.prokrytka)
+        self.layout.addWidget(self.prokrytka, 1) # щоб зайняти весь доступний простір із коефіц розтягування 1
         self.dict_input = {}  # Словник для доступу до полів вводу за назвою
          
     def setup_form(self, diction, ext_widgets = None):  # очищаємо старі назви полів вводу і динамічно будуємо нові назви полів вводу 
@@ -312,22 +314,25 @@ class TablManager(QTableWidget):  # Клас по роботі із таблиц
         self.setRowCount(0)
 
 class NakladTablManager(TablManager):   # Дочірн клас УСПАДКОВУЄ від TablManager все , і додатково вміє рахувати суму стовпців
-    signal_tot_sum = pyqtSignal(float) # сигнал передає нову суму колонки на ззовні  
+    signal_tot_sum = pyqtSignal(float) # сигнал передає нову суму колонки/стовпця на ззовні  
     def __init__(self, colom_with_sum, sortyvatu = False): # Конструкт дочірнього класу
         super().__init__(sortyvatu=sortyvatu) # Виклик конструктор батьківського класу із передачею значен sortyvatu від дитини до батька
-        self.colom_with_sum = colom_with_sum  # номер колонки із сумою
+        self.colom_with_sum = colom_with_sum  # номер стовпця в якому треба порахувати суму
 
     def get_colom_sum(self): # Рахує суму стовпця
         total = 0.0
         for radok in range(self.rowCount()): # проходимся по рядках таблиці
-            komirka = self.item(radok, self.colom_with_sum)
-            if komirka is not None:   # Якщо комірка не пуста
-                val = komirka.data(Qt.ItemDataRole.EditRole) # дістаємо значення ціни із комірки
-                if isinstance(val, (int, float)): 
+            komirka = self.item(radok, self.colom_with_sum)  # дістаєм з таблиці контейнер конкретної клітинки  <PyQt6.QtWidgets.QTableWi0>
+            if komirka is not None:   # Якщо комірка-контейнер не пуста
+                val = komirka.data(Qt.ItemDataRole.EditRole) # дістаємо саме значення (число) із контейнера
+                if isinstance(val, str):  # Якщо значення  типу string
+                    total = float(val) + total  # то перетвор на float і рахуємо далі
+                elif isinstance(val, (int, float)): 
                     total = val + total
+        print(total)
         return round(total, 2)       
          
-class DictManager:   # Клас-помічник по роботі із
+class DictManager:   # Клас-помічник по роботі із словниками
     @staticmethod  # він статич бо не корист ніякими методами і атрибутами класу     //tested//
     def form_dictionary(list_kortegiv): # Універ метод, перетвор список кортежів різної кількості елем в словник
         table_dict = {} 
@@ -359,40 +364,33 @@ class DictManager:   # Клас-помічник по роботі із
             list_val.append(value) 
         return  list_val   # повертає словник [value1, value2, ...]
     
-    #  ось так вигляд виклик: DictManager.get_list_by_key(self.dict_tabl, None, target = 'ukr') - якщо немає другого словника
-    @staticmethod
-    def get_list_by_key(dict_main, dict_dep, target): # служб унів метод на вхід прймає 1/2 словники типу  {'Артикул': {'type': 'varchar', 'size': 25}, 'Назва товару': {'type': 'nvarchar', 'size': 50},
-        # якщо два то обєднує іх в один словн, потім витягує із обєдн/одинар словника значення які я вказую в парам target і всі ці значення складає в новий список 
-       if dict_dep is None:   # Якщо другий словник не передали, робимо його порожнім словником
-           dict_dep = {}
-       if target == 'key' or target == 'ukr':    # Якщо потрібні ключі (українські назви)
-           return list(dict_main) + list(dict_dep) 
-       elif target == 0 or target == 'eng':  #  - 0 (або 'eng')   -> збирає 0-й елемент кортежу (наприклад, 'artukyl')
-           return [val[0] for val in dict_main.values()] + [val[0] for val in dict_dep.values()]
-       elif target == 1 or target == 'type':   #  - 1 (або 'type')  -> збирає 1-й елемент кортежу (наприклад, 'varchar') 
-           return [val[1] for val in dict_main.values()] + [val[1] for val in dict_dep.values()]
-       elif target ==2 or target == 'size':    #  - 2 (або 'size')  -> збирає 2-й елемент кортежу (наприклад, 25)
-           return [val[2] for val in dict_main.values()] + [val[2] for val in dict_dep.values()]
-       else: 
-           return []  
-
     @staticmethod 
-    def get_list_by_key2(*dicts: dict, target: str | int = 'ukr'): #  служб унів метод на вхід прймає любу к-сть словників виду:
+    def get_list_by_key2(*dicts, target = 'ukr_key'): #  служб унів метод на вхід прймає любу к-сть словників виду:
         # {'Артикул': {'type': 'varchar', 'size': 25}, 'Назва товару'.....  і повертає список значень за параметром target
-        combined = {}
-        for d in dicts:
-           if d:
-              combined.update(d)
-        if target in ('key', 'ukr'):
-           return list(combined.keys())
-        index_map = {
-           0: 0, 'eng': 0,
-           1: 1, 'type': 1,
-           2: 2, 'size': 2}
-        if target in index_map:
-           idx = index_map[target]
-           return [val[idx] for val in combined.values() if isinstance(val, (tuple, list)) and len(val) > idx]
-        return []
+        # Викликається так: DictManager.get_list_by_key2(diction1, diction2, і тд, target = 'type')
+        diction = {}
+        for slovn in dicts: # перебираємо кожен словник 
+            diction.update(slovn) # додаємо всі пари {ключ: значен} зі словн slovn в кінець сдовника diction
+        vubir = ('ukr_key', 'type', 'size')
+        list_value = []
+        if target == vubir[0]: # для 'ukr_key'
+            list_value = list(diction.keys()) # повертає список ключів зі словника        
+            return list_value
+        elif target == vubir[1]:   # для type
+            for key in diction.keys():
+               list_value.append(diction[key][vubir[1]]) 
+            return list_value
+        elif target == vubir[2]:  # для size
+            for key in diction.keys():
+               list_value.append(diction[key][vubir[2]]) 
+            return list_value
+        else: 
+            return []
+        
+        
+        
+
+ 
        
     @staticmethod
     # Для укр_назви_стовпця видати - анл_назву стовпця, де param - це укр_назва_стовпця
