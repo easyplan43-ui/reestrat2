@@ -148,6 +148,17 @@ class  WorkDB:   # Базовий клас, працює із бд, надсил
                  AND (TC.TABLE_SCHEMA + '.' + TC.TABLE_NAME) = '{target_table}');"""
         return self.execute_query(query)
 
+    def get_all_stovpci_bez_primkey(self, table = None): # Отримуємо назви всіх стовпців в таблиці крім тиого що є primary key
+        target_table = self._get_target_table(table)
+        query = f"""SELECT c.name FROM sys.columns c
+                    WHERE c.object_id = OBJECT_ID('{target_table}')
+                    AND c.column_id NOT IN ( SELECT ic.column_id
+                    FROM sys.indexes i INNER JOIN sys.index_columns ic 
+                    ON i.object_id = ic.object_id AND i.index_id = ic.index_id
+                    WHERE i.object_id = OBJECT_ID('{target_table}')
+                    AND i.is_primary_key = 1);"""
+        return self.execute_query(query)
+        
     def get_stovpci_unique(self, table = None):  # Отримуємо назви всіх  стовпців на Укр в таблиці із властивістю UNIQUE але крім стовпця Primary key
         target_table = self._get_target_table(table)
         #query = f""" SELECT T.ukr_namestovp, c.name AS ColumnName, isc.DATA_TYPE AS DataType,
@@ -211,7 +222,6 @@ class  WorkDB:   # Базовий клас, працює із бд, надсил
             AND ic.is_included_column = 0 ;"""
         return self.execute_query(query)
          
-       
     def get_foreignkey(self, table = None):    # Отримуємо 1) - назву стовпця з властивістью Foreign key і 2) - назву стовпця на який 1 стовпець зсилається
         target_table = self._get_target_table(table)
         query = f"""SELECT COL_NAME(fc.parent_object_id, fc.parent_column_id) AS ColumnName,
@@ -376,7 +386,7 @@ class ZaputuSkladu(WorkDB):   # наслідує клас WorkDB і містит
 
     #  виводить короткі дані про склади/магазини в залежності від типу точки яку обрав користувач в випад списку
     def get_sklad_short_details_by_categ(self, id=None): # id = None щоб програма не падала при старті
-                query = f"""SELECT [Name] FROM {self._name_table} WHERE [Typeid] = ?;"""
+                query = f"""SELECT [Locid], [Name] FROM {self._name_table} WHERE [Typeid] = ?;"""
                 return self.execute_query(query, (id,))
     
     
@@ -398,7 +408,7 @@ class ZaputuAgentu(WorkDB): # наслідує клас WorkDB і містить
 
         #  виводить короткі дані про агента в залежності від його типу яку обрав користувач в випад списку
     def get_agent_short_details_by_categ(self, id=None):
-        query = f"""SELECT [Agentname] + '_' + [Edprou] FROM {self._name_table} WHERE [Roleid] = ?;"""
+        query = f"""SELECT [Contid], [Agentname] + '_' + [Edprou] FROM {self._name_table} WHERE [Roleid] = ?;"""
         return self.execute_query(query, (id,))
     
         # Цей метод виводить всі характеристики агента згідно тексту який ввів користув в полі пошуку Search
@@ -407,3 +417,7 @@ class ZaputuAgentu(WorkDB): # наслідує клас WorkDB і містить
         param = f"%{query_text}%"  # захист від SQL Injection
         return self.execute_query(query, (param,))
 
+class ZaputuNakladna(WorkDB): # наслідує клас WorkDB і містить методи із запитами які
+    def insert_in_tables(self, list_stovp_bez_id):
+        query =f""
+        return self.execute_query_insert(query, params)

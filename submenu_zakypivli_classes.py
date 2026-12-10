@@ -1,10 +1,9 @@
-from PyQt6.QtWidgets import (QMainWindow, QWidget, QVBoxLayout, QComboBox, QLineEdit, QFrame, QHeaderView, QAbstractItemView,
+from PyQt6.QtWidgets import (QMainWindow, QWidget, QVBoxLayout, QComboBox, QLineEdit, QFrame, QHeaderView, 
                              QHBoxLayout, QLabel, QTableWidget, QTableWidgetItem, QFormLayout, QRadioButton,
                              QPushButton, QDateEdit, QApplication, QMessageBox)
 from PyQt6.QtCore import Qt
-from check_functions import search_val_in_dict
 from constants import *
-from conn_to_db import ZaputuTypepoint, ZaputuSkladu, ZaputuAgentu, ZaputuCategoriesDB, ZaputuProductDB  # клас для підключення до бд
+from conn_to_db import ZaputuTypepoint, ZaputuSkladu, ZaputuAgentu, ZaputuCategoriesDB, ZaputuProductDB, ZaputuNakladna  # клас для підключення до бд
 #  звертаємося до статичних методів класів помічників, щоб не створ екземпляр класу
 from dodat_classes import DialogWindow, TablManager, WorkwithWidgets, VupadSpusokManager, DictManager, CellDataManag, FormaVvody, NakladTablManager  
 from registr_error import logger_db_conn   # регистрація помилок в файл
@@ -14,6 +13,7 @@ class BasicZakyp(QMainWindow):       #      Універс. Батьківськ
     def __init__(self, table_type):  # сюда ми в дочір класах запихаємо назву таблиці яку нам потрібно: типи складів або типи агентів
         super().__init__()
         self.list_widgets = []
+        self.list_widgets_block = []  # список відж які блокуємо в шапці документу після нажаття кнопки Внести
         self.cat_tag = None   #  Це тег взятий з табл: Categories, щоби знати яку вибирати табл: Memory_det, Processor_det, ....
         self.pered_func_stovp = None  # Це властивість із захистом, для передачі назви методу
         self.dict_stovp_name = {}  # Словник типу {'Артикул': {'name': 'artukyl', 'type': 'varchar', 'size': 25}, для таблиці Цін
@@ -33,8 +33,9 @@ class BasicZakyp(QMainWindow):       #      Універс. Батьківськ
         self.ekzemp_vupad_spusok_subcat   = VupadSpusokManager(self.ekzemp_cat_prod.get_subcategory_by_id, "Виберіть підкатегорію товара")  
         self.ekzemp_vupad_spusok_product  = VupadSpusokManager(self.ekzemp_product.get_product_short_detail, "Виберіть сам товар")
         self.ekzemp_forma_vvody           =  FormaVvody()   # поле вводу разом із кнопкою, але сигнал для кнопки є в класі FormaVvody
-        #self.ekzemp_table            = TablManager(sortyvatu = True)   # Створ екземп класу по роботі із таблицею відображення інфи на екрані
-        self.ekzemp_table = NakladTablManager(5, sortyvatu = True)
+        self.ekzemp_table = NakladTablManager(sortyvatu = True)  # Створ екземп класу по роботі із таблицею відображення інфи на екрані
+        self.lbl_total_sum = QLabel("Всього 0.0")   # Виводимо загальну суму по стовпцю внизу таблиці виводу інфи
+        self.lbl_total_sum.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
         
         self.central_widget = QWidget()  # Головний віджет
         self.setCentralWidget(self.central_widget)
@@ -62,7 +63,7 @@ class BasicZakyp(QMainWindow):       #      Універс. Батьківськ
            logger_db_conn.error("Не задано pered_func_stovp, або ця функція не викликається.")
            self._pered_func_stovp = None
         else:   
-            self._pered_func_stovp = func # у внутр зміну кладемо назву якоїсь функції(методу)
+            self._pered_func_stovp = func       # у внутр зміну кладемо назву якоїсь функції(методу)
 
     def _get_spusok_stovp_transl(self, tablename):  # //not tested that variant// для конкр таблиці дістає Словник стовпців, які треба перек на україн і вивести в таблицю на екран
             if self.pered_func_stovp is None:  # тобто викликаєм @property
@@ -92,10 +93,12 @@ class IncomeTovar(BasicZakyp):    #----------------  ДОЧІРНІЙ клас �
         self._init_ui() # виклик початк методу з базового класу  дає дизайн і вигляд кнопок, випадаючих списків
                        
     def _init_ui(self):
+        self.list_dani_zform   = [] # список для даних із форми вводу
         self.ekzemp_agent      = ZaputuAgentu(Table_agentu)        #  Створюємо екземпляр класу для роботи із агентами 
         self.ekzemp_type_sklad = ZaputuTypepoint(Table_typepoint)  #  Створ екземпляр по роботі із типами складів
         self.ekzemp_sklad      = ZaputuSkladu(Table_skladu)        #  Створюємо екземпляр класу для роботи із складами 
         self.ekzemp_type_price = ZaputuTypepoint(Table_typeprice)  #  Створ екземпляр по роботі із типами цін
+        self.ekzemp_naklad     = ZaputuNakladna(Table_nakladshap)  #  Створ екземпляр по роботі із накладними 
         self.btn_cancel = QPushButton("Скасувати")
         self.btn_save   = QPushButton("Провести накладну")
         type_stovp = self.ekzemp_type_kontr.get_name_all_stovpciv_table() # дістаємо назви стовп таблиці, щоб  жорстко не прописувати їх в коді
@@ -121,6 +124,8 @@ class IncomeTovar(BasicZakyp):    #----------------  ДОЧІРНІЙ клас �
         self.left_inputmid_layout.addStretch()
 
         self.right_outputmid_layout.addWidget(self.ekzemp_table)
+        self.right_outputmid_layout.addWidget(self.lbl_total_sum)
+
 
         self.foot_layout.addWidget(self.btn_cancel)
         self.foot_layout.addWidget(self.btn_save)
@@ -136,8 +141,15 @@ class IncomeTovar(BasicZakyp):    #----------------  ДОЧІРНІЙ клас �
                              self.ekzemp_vupad_spusok_subcat,     # індекс [5] 
                              self.ekzemp_vupad_spusok_product,    # індекс [6]
                              self.ekzemp_forma_vvody,             # індекс [7] 
-                             self.ekzemp_table]                   # індекс [8] 
-                                        
+                             self.ekzemp_table,                   # індекс [8] 
+                             self.lbl_total_sum]                  # індекс [9]  
+       
+        self.list_widgets_block = [self.nomer_podat_nakl,               # індекс [0]    список відж які блокуємо в шапці документу
+                                   self.ekzemp_vupad_spusok_typekontr,  # індекс [1]     після нажаття на кнопку Внести
+                                   self.ekzemp_vupad_spusok_agent,      # індекс [2]
+                                   self.ekzemp_vupad_spusok_typesklad,  # індекс [3]
+                                   self.ekzemp_vupad_spusok_sklad]      # індекс [4] 
+                                                                                    
         WorkwithWidgets.hide_widgets(self.list_widgets[1:])  # Викликаємо служб статичн метод в класі WorkwithWidgets який приховує кнопки і поле Search і 
                
         # ---------------------------------------------------------- Сигнали ------------------------------------------------------------------ 
@@ -150,8 +162,9 @@ class IncomeTovar(BasicZakyp):    #----------------  ДОЧІРНІЙ клас �
         self.ekzemp_vupad_spusok_subcat.signal_select_val.connect(self.prepare_form_tabl_forma_vvody)
         self.ekzemp_vupad_spusok_product.signal_select_val.connect(self.contin_form_tabl_forma_vvody) 
         self.ekzemp_forma_vvody.signal_dict.connect(self.get_userdata_from_form)  # тут спрац сигнал signal_dict і перед значен у ф-ю get_userdata_from_form
-        self.btn_cancel.clicked.connect(self.ekzemp_table.clear_table) # При нажаті на кнопку Cancel - очищаємо таблицу відобр даних
-        self.btn_save.clicked.connect(self.ekzemp_table.get_colom_sum) # При нажаті на кнопку Провести накладну, рахуємо суму по стовпцю
+        self.btn_cancel.clicked.connect(self.onclick_canc) # При нажаті на кнопку Cancel - йдем до методу який очищає багато що
+        self.btn_save.clicked.connect(self.provestu_nakl) # При нажаті на кнопку Провести накладну
+        self.ekzemp_table.signal_tot_sum.connect(self.onov_sumu_for_qlabel) # підписуємо метод на сигнал щоб отримати від ного суму
                 
     def _perevir_default(self, vupad_spus, reset_forma_vvody = False, hide_from_widg = None): # Перевіряємо чи не обрав юзер часом дефолтні значення у випад списку
          index = vupad_spus.get_curr_index() # вивод текуч індекс/номер вибраного елементу в вип_списку - 0,1,2,3,...
@@ -246,10 +259,15 @@ class IncomeTovar(BasicZakyp):    #----------------  ДОЧІРНІЙ клас �
             return False
         list_ukr_namestovp = DictManager.get_list_by_key2(self.dict_stovp_name, self.dict_stovp_unique, self.dict_stovp_zalush)  # беремо назви стовпців в обох словниках і склад список укр назв стовпців
         if list_ukr_namestovp: # Якщо існує список укр стовп із 2-х табл типу: ['Артикул', 'Назва товару', 'Опис', 'Кількість',,,,]
+            stovp_to_find = 'Сума' # Будемо шукати таке слово в списку стовпців із бд
+            if stovp_to_find in  list_ukr_namestovp: 
+                nomer_stovp = list_ukr_namestovp.index(stovp_to_find)  # беремо порядковий  номер цього слова в списку
+            else: 
+                logger_db_conn.error(f"Не можливо знайти стовпець {stovp_to_find} в списку стовпців {list_ukr_namestovp}") 
+                nomer_stovp = None
+            self.ekzemp_table.colom_with_sum = nomer_stovp      
             self.ekzemp_table.set_headers(list_ukr_namestovp) # Встанов кількість стовпців і їх назви (шабку таблиці)
             self.ekzemp_table.fill_table(users_data, bagatovum=False)  #  Заповнення таблиці даними, False тому що простий список
-            #suma = self.ekzemp_table.get_colom_sum()
-            #print(suma)
             WorkwithWidgets.show_widgets(self.list_widgets)  # Виклик статич метод в класі WorkwithWidgets, який показує віджети
             return True
         else: 
@@ -257,14 +275,41 @@ class IncomeTovar(BasicZakyp):    #----------------  ДОЧІРНІЙ клас �
             DialogWindow.form_dialog_wind("Помилка", f"Не сформовано список українських назв стовпців", QMessageBox.Icon.Warning)
             return False 
                   
+    def onov_sumu_for_qlabel(self, suma_from_sign): # метод є підпис на сигнал і отримує від нього суму і дальше цю оновлює в QLabel
+        self.lbl_total_sum.setText(f"Всього: {suma_from_sign}")
+    
+    def onclick_canc(self): # Очищає список із даними з форми вводу, очищаємо таблицю і розблуковує вип списки в шапці і очищаєм total_sum
+        self.ekzemp_table.clear_table()
+        self.list_dani_zform.clear() # Очищаємо із памяті список даних  які ввів юзер при заповнені форми для ведення накладної
+        for vup_spusku in self.list_widgets_block:   # Розблокуємо випад списки бо нажата кнопка Cancel
+            vup_spusku.setEnabled(True)  # а саме розблуковуємо вип списки ті що в шапці вікна, агенти склади типи
+        self.nomer_podat_nakl.clear()    
+            
     def get_userdata_from_form(self, data_user): #  метод викликается автомат, коли у формі вводу натискають 'Внести' і дані перевірені і він отрим дані з форми вводу
                # Цей метод є ПІДПИСАНИМ на сигнал signal_dict із класу FormaVvody
+                if not self.nomer_podat_nakl.text().strip(): # Якщо не введено номер подат накладної  
+                    DialogWindow.form_dialog_wind("Увага", "Введіть номер податкової накладної", QMessageBox.Icon.Warning)
+                    self.nomer_podat_nakl.setFocus() # ставимо зразу фокус в поле введення накладної
+                    return
                 list_user_val = DictManager.get_list_from_val_dict(data_user) # виклик статич метод що вертає список даних які ввів користувач типу ['val1', 'val2', val3]
-                self.show_recent_date(list_user_val)
+                if self.show_recent_date(list_user_val):  # Якщо вдалий вивід даних введених юзером в таблицю на екрані
+                    list_ins_neopdanux = [list_user_val[0][0]] + list_user_val[3:] # беремо тільки id suma kilkist cina, бо для вставки в бд тільки це і тре
+                    self.list_dani_zform.append(list_ins_neopdanux) # додаємо перший до другого і тд рядки із таблиці вводу накладної
+                    for vup_spusku in self.list_widgets_block:   # Блокуємо випад списки бо 1 накладна призначена для 1 складу і 1 агента 
+                       vup_spusku.setEnabled(False)  # а саме блокує вип списки ті що в шапці вікна, агенти склади типи
 
-                #self.prepare_to_insert(list_user_val)   # це передача  list_user_val через метод-заглушку peredacha_list на дочірній клас 
-
-             
-
-       
+    def provestu_nakl(self): # 
+        if not self.list_dani_zform:
+            DialogWindow.form_dialog_wind("Увага", "Таблиця введення накладної пуста. Додайте товари перед проведенням.", QMessageBox.Icon.Warning)                 
+            return
+        agent_data  = self.ekzemp_vupad_spusok_agent.get_curr_data() 
+        sklad_data  = self.ekzemp_vupad_spusok_sklad.get_curr_data()
+        nomer_nakl = self.nomer_podat_nakl.text().strip()
+        agent_id = agent_data[0]
+        sklad_id = sklad_data[0]
+        data_nakl = self.data_komirka.get_date()
+        tot_sum = self.ekzemp_table.get_colom_sum()
+        list_stovp = self.ekzemp_naklad.get_all_stovpci_bez_primkey()
+        print(list_stovp)
+        self.onclick_canc() # робимо очищення і онулення таблиці і суми загальної і роблуков випад списки в шапці
 

@@ -307,7 +307,6 @@ class TablManager(QTableWidget):  # Клас по роботі із таблиц
         self.setColumnCount(len(stovpci))   # Встановлюємо кількість колонок
         self.setHorizontalHeaderLabels(stovpci) # зверт до обєкту таблиці і встановл назви стовпців
         stovpci = self.horizontalHeader() # звертаємось до верхнього рядка (заголовка) в таблиці з назвами стовпців
-        stovpci.setSectionResizeMode(QHeaderView.ResizeMode.Stretch)
         stovpci.setMinimumSectionSize(100) # наприклад, 100 пікселів      
 
     def clear_table(self):     # Робить повне очищення таблиці 
@@ -315,22 +314,32 @@ class TablManager(QTableWidget):  # Клас по роботі із таблиц
 
 class NakladTablManager(TablManager):   # Дочірн клас УСПАДКОВУЄ від TablManager все , і додатково вміє рахувати суму стовпців
     signal_tot_sum = pyqtSignal(float) # сигнал передає нову суму колонки/стовпця на ззовні  
-    def __init__(self, colom_with_sum, sortyvatu = False): # Конструкт дочірнього класу
+    def __init__(self, colom_with_sum = None, sortyvatu = False): # Конструкт дочірнього класу
         super().__init__(sortyvatu=sortyvatu) # Виклик конструктор батьківського класу із передачею значен sortyvatu від дитини до батька
-        self.colom_with_sum = colom_with_sum  # номер стовпця в якому треба порахувати суму
+        self.colom_with_sum = colom_with_sum  # номер стовпця в якому треба порахувати суму, але це необовязковий параметр
 
     def get_colom_sum(self): # Рахує суму стовпця
         total = 0.0
-        for radok in range(self.rowCount()): # проходимся по рядках таблиці
-            komirka = self.item(radok, self.colom_with_sum)  # дістаєм з таблиці контейнер конкретної клітинки  <PyQt6.QtWidgets.QTableWi0>
-            if komirka is not None:   # Якщо комірка-контейнер не пуста
-                val = komirka.data(Qt.ItemDataRole.EditRole) # дістаємо саме значення (число) із контейнера
-                if isinstance(val, str):  # Якщо значення  типу string
-                    total = float(val) + total  # то перетвор на float і рахуємо далі
-                elif isinstance(val, (int, float)): 
-                    total = val + total
-        print(total)
-        return round(total, 2)       
+        if self.colom_with_sum is None: # Якщо не задано номер стовпця в якому рахуємо суму
+            return total 
+        else:   #  Якщо ж задано номер стовпця  
+            for radok in range(self.rowCount()): # проходимся по рядках таблиці
+               komirka = self.item(radok, self.colom_with_sum)  # дістаєм з таблиці контейнер конкретної клітинки  <PyQt6.QtWidgets.QTableWi0>
+               if komirka is not None:   # Якщо комірка-контейнер не пуста
+                  val = komirka.data(Qt.ItemDataRole.EditRole) # дістаємо саме значення (число) із контейнера
+                  if isinstance(val, str):  # Якщо значення  типу string
+                     total = float(val) + total  # то перетвор на float і рахуємо далі
+                  elif isinstance(val, (int, float)): 
+                     total = val + total
+            return round(total, 2)   
+
+    def fill_table(self, rows, bagatovum =  True):  # Перевизначаємо цей метод від батька
+        super().fill_table(rows, bagatovum)         #  спочатку виконується метод в батьківському класі     
+        self.signal_tot_sum.emit(self.get_colom_sum())  # Табл бере суму, запаковує її в сигнал і видає цю суму всім хто підписаний на нього  
+
+    def clear_table(self):          # Перевизначаємо цей метод від батька
+        super().clear_table()   # спочатку виконується метод в батьківському класі
+        self.signal_tot_sum.emit(0.0)  # Табл бере 0.0, запаковує її в сигнал і видає цю суму всім хто підписаний на нього 
          
 class DictManager:   # Клас-помічник по роботі із словниками
     @staticmethod  # він статич бо не корист ніякими методами і атрибутами класу     //tested//

@@ -46,7 +46,8 @@ Table_agentu = f"{Schema3}.Agentu"
 
 Schema4 = 'docum'
 Table_price = f"{Schema4}.Prices"
-Table_typeprice = f"{Schema4}.Type_price"
-Table_nakladdet = f"{Schema4}.Nakladna_det"
+Table_typeprice  = f"{Schema4}.Type_price"
+Table_nakladdet  = f"{Schema4}.Nakladna_det"
+Table_nakladshap = f"{Schema4}.Nakladna_shapka"
 
 File_conf_roles = 'users_roles.yaml'
