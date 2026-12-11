@@ -418,6 +418,14 @@ class ZaputuAgentu(WorkDB): # наслідує клас WorkDB і містить
         return self.execute_query(query, (param,))
 
 class ZaputuNakladna(WorkDB): # наслідує клас WorkDB і містить методи із запитами які
-    def insert_in_tables(self, list_stovp_bez_id):
-        query =f""
+    def insert_in_tables(self, list_stovp_bez_pk, kilk_stovp, params, kilk_radk, sec_tabl):
+        query =f"""SET NOCOUNT ON; 
+            DECLARE @Tablinsid TABLE (NomerNakl INT); 
+            DECLARE @Insid INT;
+            INSERT INTO {self._name_table} ({list_stovp_bez_pk})
+            OUTPUT INSERTED.Naklid INTO @Tablinsid 
+            VALUES ({', '.join(['?'] * kilk_stovp)});
+            SELECT @Insid = NomerNakl FROM @Tablinsid;
+            INSERT INTO {sec_tabl} (Naklid, Prodid, Kilkist, Price, Suma)
+            VALUES {', '.join(['(@Insid, ?, ?, ?, ?)'] * kilk_radk)}"""
         return self.execute_query_insert(query, params)

@@ -3,6 +3,7 @@ from PyQt6.QtWidgets import (QMainWindow, QWidget, QVBoxLayout, QComboBox, QLine
                              QPushButton, QDateEdit, QApplication, QMessageBox)
 from PyQt6.QtCore import Qt
 from constants import *
+from datetime import datetime
 from conn_to_db import ZaputuTypepoint, ZaputuSkladu, ZaputuAgentu, ZaputuCategoriesDB, ZaputuProductDB, ZaputuNakladna  # клас для підключення до бд
 #  звертаємося до статичних методів класів помічників, щоб не створ екземпляр класу
 from dodat_classes import DialogWindow, TablManager, WorkwithWidgets, VupadSpusokManager, DictManager, CellDataManag, FormaVvody, NakladTablManager  
@@ -163,7 +164,7 @@ class IncomeTovar(BasicZakyp):    #----------------  ДОЧІРНІЙ клас �
         self.ekzemp_vupad_spusok_product.signal_select_val.connect(self.contin_form_tabl_forma_vvody) 
         self.ekzemp_forma_vvody.signal_dict.connect(self.get_userdata_from_form)  # тут спрац сигнал signal_dict і перед значен у ф-ю get_userdata_from_form
         self.btn_cancel.clicked.connect(self.onclick_canc) # При нажаті на кнопку Cancel - йдем до методу який очищає багато що
-        self.btn_save.clicked.connect(self.provestu_nakl) # При нажаті на кнопку Провести накладну
+        self.btn_save.clicked.connect(self.get_shapkdata_tabldat) # При нажаті на кнопку збираємо всі дані із шабки і від таблиці відобр 
         self.ekzemp_table.signal_tot_sum.connect(self.onov_sumu_for_qlabel) # підписуємо метод на сигнал щоб отримати від ного суму
                 
     def _perevir_default(self, vupad_spus, reset_forma_vvody = False, hide_from_widg = None): # Перевіряємо чи не обрав юзер часом дефолтні значення у випад списку
@@ -298,18 +299,39 @@ class IncomeTovar(BasicZakyp):    #----------------  ДОЧІРНІЙ клас �
                     for vup_spusku in self.list_widgets_block:   # Блокуємо випад списки бо 1 накладна призначена для 1 складу і 1 агента 
                        vup_spusku.setEnabled(False)  # а саме блокує вип списки ті що в шапці вікна, агенти склади типи
 
-    def provestu_nakl(self): # 
+    def get_shapkdata_tabldat(self): # Збираємо всі дані від шабки документу і всі дані які відобр в таблиці + tot_sum
         if not self.list_dani_zform:
             DialogWindow.form_dialog_wind("Увага", "Таблиця введення накладної пуста. Додайте товари перед проведенням.", QMessageBox.Icon.Warning)                 
             return
+        kils_radk = len(self.list_dani_zform) # кількість елем у list_dani_zform - це і кільк рядків в таблиці відображення 
         agent_data  = self.ekzemp_vupad_spusok_agent.get_curr_data() 
         sklad_data  = self.ekzemp_vupad_spusok_sklad.get_curr_data()
         nomer_nakl = self.nomer_podat_nakl.text().strip()
         agent_id = agent_data[0]
         sklad_id = sklad_data[0]
         data_nakl = self.data_komirka.get_date()
+        data_vnesen = self.get_curr_datetime_sql() 
         tot_sum = self.ekzemp_table.get_colom_sum()
-        list_stovp = self.ekzemp_naklad.get_all_stovpci_bez_primkey()
-        print(list_stovp)
-        self.onclick_canc() # робимо очищення і онулення таблиці і суми загальної і роблуков випад списки в шапці
+        list_user_data = [nomer_nakl, data_nakl, data_vnesen, agent_id, sklad_id, tot_sum, TypeMove.ZAKYP]
+        list_kort_stovp = self.ekzemp_naklad.get_all_stovpci_bez_primkey() # дістаєм список кортежів 
+        if not list_kort_stovp: 
+           DialogWindow.form_dialog_wind("Помилка БД", f"Не вдалося отримати стовпці таблиці: {self.ekzemp_naklad.error_zaputy}", QMessageBox.Icon.Critical)
+           return
+        new_list = []                          #   приводимо список стовпців до потрібного виду str
+        for corteg in list_kort_stovp:
+            new_list.append(corteg[0])
+        list_stovp_bez_pk = ", ".join(new_list)  # кінцевий варіант типу string list_stovp_bez_pk - готовий до вставки в бд 
+        kilk_stovp = len(list_kort_stovp)
+        result = self.ekzemp_naklad.insert_in_tables(list_stovp_bez_pk, kilk_stovp, list_user_data, kils_radk, Table_nakladdet) 
+        if result:  #  Якщо вставка даних в таблицю пройшла успішно
+            QMessageBox.information(self, "Успіх", "Дані успішно занесені в бд.")
+            self.onclick_canc() # робимо очищення і онулення таблиці і суми загальної і роблуков випад списки в шапці
+        else:  #  Якщо дані не вставлені в бд   
+            ex = self.ekzemp_naklad.error_zaputy  # звертаюсь до атрибута класу WorkDB, щоб отримати код поилки з exceptiona в методі execute_query_insert
+            QMessageBox.critical(self, "Помилка", f" Помилка бд при виконанні запиту: {ex}") 
+        
 
+    def get_curr_datetime_sql(self): # вертає текучу дату і час для вставки в sql
+        return datetime.now().replace(microsecond=0)
+
+           

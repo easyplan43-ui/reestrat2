@@ -1,4 +1,5 @@
 import os
+from enum import IntEnum  # для створення власного списку констант
 sql_server = 'listreestr'  # this is name of listener of availability group, consists from two replics sqlserv03, sqlserv04
 database = 'vpn_serv01' 
 DOMAIN_CONTROLLERS = 'cd01.videoservaillance.com'
@@ -28,6 +29,26 @@ NAME_BUTTONS = {       # словник для зберігання: key, icon, 
     "Admin":     ("🛡️", "Адміністратору", ['admin_role']),
     "Exit":      ("🚪", "Вихід", ['bychalt_role', 'admin_role', 'sklad_role', 'kadru_role', 'zakypiv_role', 'prodaz_role'])
 }
+
+class TypeMove(IntEnum):  # Клас-довідник, іменований список чисел, використ для позначення типу операції на даній закладці
+    ZAKYP         = 1
+    PRODAZ        = 2
+    VUPYSK_PROD   = 3
+    RETURN_POKYP  = 4
+    RETURN_POST   = 5
+    SPISAN_BRAK   = 6
+    SPISAN_NESTA  = 7
+    PERED_VUROBN  = 8
+    INNER_PEREM   = 9
+    PERESORTUC    = 10
+    ZBIRKA        = 11
+    ROZYKOMPLEK   = 12
+    ZNATA_REZERV  = 13
+    PEREM_DOROG   = 14
+    REZERV_ZAMOV  = 15
+    SPISAN_INPOTR = 16
+    POSTAN_NADLUS = 17
+
 Schema = 'hardware'
 Table_category = f"{Schema}.Categories"   # Повна назва таблиці зі схемою
 Table_main_product = f"{Schema}.Products"
