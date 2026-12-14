@@ -278,7 +278,7 @@ class IncomeTovar(BasicZakyp):    #----------------  ДОЧІРНІЙ клас �
                   
     def onov_sumu_for_qlabel(self, suma_from_sign): # метод є підпис на сигнал і отримує від нього суму і дальше цю оновлює в QLabel
         self.lbl_total_sum.setText(f"Всього: {suma_from_sign}")
-    
+
     def onclick_canc(self): # Очищає список із даними з форми вводу, очищаємо таблицю і розблуковує вип списки в шапці і очищаєм total_sum
         self.ekzemp_table.clear_table()
         self.list_dani_zform.clear() # Очищаємо із памяті список даних  які ввів юзер при заповнені форми для ведення накладної
@@ -312,25 +312,25 @@ class IncomeTovar(BasicZakyp):    #----------------  ДОЧІРНІЙ клас �
         data_nakl = self.data_komirka.get_date()
         data_vnesen = self.get_curr_datetime_sql() 
         tot_sum = self.ekzemp_table.get_colom_sum()
-        list_user_data = [nomer_nakl, data_nakl, data_vnesen, agent_id, sklad_id, tot_sum, TypeMove.ZAKYP]
-        list_kort_stovp = self.ekzemp_naklad.get_all_stovpci_bez_primkey() # дістаєм список кортежів 
-        if not list_kort_stovp: 
+        list_shapk_data = [nomer_nakl, data_nakl, data_vnesen, agent_id, sklad_id, tot_sum, TypeMove.ZAKYP]
+        for spus in self.list_dani_zform: # Додаємо поелемент із списка списків list_dani_zform у list_shapk_data
+            list_shapk_data.extend(spus)  # Роблячи загальн список [шапка_дані, дані_з_форми]
+        list_kort_stovp_shapk = self.ekzemp_naklad.get_all_stovpci_bez_primkey() # дістаєм список кортежів - назв стовпців для табл: шапка
+        list_kort_stovp_detal = self.ekzemp_naklad.get_all_stovpci_bez_primkey(Table_nakladdet) # те самі тільки для табл - detail
+        if not list_kort_stovp_shapk or not list_kort_stovp_detal: 
            DialogWindow.form_dialog_wind("Помилка БД", f"Не вдалося отримати стовпці таблиці: {self.ekzemp_naklad.error_zaputy}", QMessageBox.Icon.Critical)
            return
-        new_list = []                          #   приводимо список стовпців до потрібного виду str
-        for corteg in list_kort_stovp:
-            new_list.append(corteg[0])
-        list_stovp_bez_pk = ", ".join(new_list)  # кінцевий варіант типу string list_stovp_bez_pk - готовий до вставки в бд 
-        kilk_stovp = len(list_kort_stovp)
-        result = self.ekzemp_naklad.insert_in_tables(list_stovp_bez_pk, kilk_stovp, list_user_data, kils_radk, Table_nakladdet) 
+        list_stovp_bez_pk_shapk = self.ekzemp_naklad.form_list_from_kort(list_kort_stovp_shapk)  #  в такому виді будемо передавати список у запит SQL
+        list_stovp_bez_pk_det = self.ekzemp_naklad.form_list_from_kort(list_kort_stovp_detal)    #  в такому виді будемо передавати список у запит SQL
+        kilk_stovp = len(list_kort_stovp_shapk)
+        result = self.ekzemp_naklad.insert_in_tables(list_stovp_bez_pk_shapk, list_stovp_bez_pk_det, kilk_stovp, list_shapk_data, kils_radk, Table_nakladdet) 
         if result:  #  Якщо вставка даних в таблицю пройшла успішно
-            QMessageBox.information(self, "Успіх", "Дані успішно занесені в бд.")
-            self.onclick_canc() # робимо очищення і онулення таблиці і суми загальної і роблуков випад списки в шапці
+           DialogWindow.form_dialog_wind("Успіх", "Дані успішно занесені в бд.", QMessageBox.Icon.Information)
+           self.onclick_canc() # робимо очищення і онулення таблиці і суми загальної і роблуков випад списки в шапці
         else:  #  Якщо дані не вставлені в бд   
             ex = self.ekzemp_naklad.error_zaputy  # звертаюсь до атрибута класу WorkDB, щоб отримати код поилки з exceptiona в методі execute_query_insert
-            QMessageBox.critical(self, "Помилка", f" Помилка бд при виконанні запиту: {ex}") 
-        
-
+            DialogWindow. show_db_error("Помилка", f" Помилка бд при виконанні запиту: {ex}", QMessageBox.Icon.Critical)
+           
     def get_curr_datetime_sql(self): # вертає текучу дату і час для вставки в sql
         return datetime.now().replace(microsecond=0)
 

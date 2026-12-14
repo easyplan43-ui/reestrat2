@@ -41,7 +41,6 @@ class BasicSklad(QMainWindow):       #      Батьківський клас п
     def _get_spusok_stovp_transl(self, tablename):  # //tested// для конкр таблиці дістає список стовпців, які треба перек на україн і вивести в таблицю на екран
         if tablename is None:
             list_kort= self.pered_func_stovp() # дочір класи перед різні назви методів, щоб витягнути різні стовпці із бд типу: [('Артикул', 'artukyl', 'varchar', 25), ('Назва товару', 'nazva_tov', 'nvarchar', 50),
-            print(list_kort)
         else:
             list_kort = self.pered_func_stovp(tablename) # дочір класи перед різні назви методів, щоб витягнути різні стовпці із бд [("Тип пам'яті", 'mem_type', 'varchar', 50), ("Обє'м Гб", 'capacity', 'int', 10),
         return DictManager.form_dictionary(list_kort)  # зверт до статичного методу, щоб отрим словник зі списку кортежів
@@ -269,25 +268,28 @@ class InsertTovar(BasicSklad):     #----------------  дочір клас Реа
     
     #   Цей метод є визначен в базовому класі, а тут ми вже його доповнюємо 
     def prepare_to_insert(self, list_users_data):
-        list_korteg_stovpciv_bez_id = self.ekzemp_category.get_all_stovp_bez_identity_datetime(Table_main_product) # для головн таблиці отримуєм список стовпців, які підставляємо в INSERT
-        list_stovp_bez_id_maintabl = ", ".join([f"[{item[0]}]" for item in list_korteg_stovpciv_bez_id])  # перетв з списку кортежів в список типу: [Category_catid], [Artukyl], [Nazva_tov], [Description], [Kilkist], [Price]
-        list_korteg_all_stovp_depend_tabl = self.ekzemp_category.get_name_all_stovpciv_table(self.table_name_depend) # для залежн табл отримуємо список всіх стовпців
-        list_all_stovp_depend_tabl = ", ".join([f"[{item[0]}]" for item in list_korteg_all_stovp_depend_tabl]) # перетв з списку кортежів в список типу: [memid], [mem_type], [capacity], [speed]
-        kilk_stovp_main_tabl = len(list_korteg_stovpciv_bez_id)   #  Кількість стовпців головн таблиці які потрібно заповнити в запиті INSERT
-        kilk_stovp_depend_tabl = len(list_korteg_all_stovp_depend_tabl)
-        #list_users_data.insert(0, self.sub_cat_id)     # Додаємо id на першу позиц., щоб вставити в табл Products
+        list_kort_stovp_bezid = self.ekzemp_category.get_all_stovp_bez_identity_datetime(Table_main_product) # для головн таблиці отримуєм список стовпців, які підставляємо в INSERT
+        list_kort_stovp_depend_tabl = self.ekzemp_category.get_name_all_stovpciv_table(self.table_name_depend) # для залежн табл отримуємо список всіх стовпців
+        if not list_kort_stovp_bezid or not list_kort_stovp_depend_tabl: 
+              DialogWindow.form_dialog_wind("Помилка БД", f"Не вдалося отримати стовпці таблиці: {self.ekzemp_category.error_zaputy}", QMessageBox.Icon.Critical)
+        list_stovp_bezid_maintabl = self.ekzemp_category.form_list_from_kort(list_kort_stovp_bezid)  # перетв з списку кортежів в список
+        list_stovp_bezid_depetabl = self.ekzemp_category.form_list_from_kort(list_kort_stovp_depend_tabl) # перетв з списку кортежів в список 
+        kilk_stovp_main_tabl = len(list_kort_stovp_bezid)   #  Кількість стовпців головн таблиці які потрібно заповнити в запиті INSERT
+        kilk_stovp_depend_tabl = len(list_kort_stovp_depend_tabl)
         list_dani_main_tabl = list_users_data[:kilk_stovp_main_tabl]  # Зріс, тобто весь список ділимо на список для головн табл
         list_dani_depend_tabl = list_users_data[kilk_stovp_main_tabl:] # Зріс, тобто список для залежн табл
-        placeholders_depend = "@LastInsId, " + ", ".join(["?"] * (kilk_stovp_depend_tabl - 1))
+        print(list_dani_main_tabl)
+        print(list_dani_depend_tabl)
         params =  list_dani_main_tabl + list_dani_depend_tabl  # це значення які ввів користувач типу: ['AM5-GB-B477', 'Материнська плата Gigabyte B477', 'з потужною відеокартою', '18', '26', 'AM5', 'AMD D 7354', 'ATX', '3']
         # Нижче - виклик методу який вставл дані в бд з класу ZaputuProductDB
-        result = self.ekzemp_product.insert_in_tables(self.table_name_depend, list_stovp_bez_id_maintabl, kilk_stovp_main_tabl, list_all_stovp_depend_tabl, placeholders_depend, [self.sub_cat_id] + params) 
+        result = self.ekzemp_product.insert_in_tables(self.table_name_depend, list_stovp_bezid_maintabl, list_stovp_bezid_depetabl, kilk_stovp_main_tabl, kilk_stovp_depend_tabl, params) 
         if result:  #  Якщо вставка даних в 2 таблиці пройшла успішно
-             QMessageBox.information(self, "Успіх", "Дані успішно занесені в бд.")
+             DialogWindow.form_dialog_wind("Успіх", "Дані успішно занесені в бд.", QMessageBox.Icon.Information)
              self.show_recent_date(params)  # метод який показує введенні дані користув в таблиці справа
+             self.ekzemp_forma_vvody.clear_fields()  # Очищаємо поля у формі вводу
         else:  #  Якщо дані не вставлені в бд   
              ex = self.ekzemp_product.error_zaputy  # звертаюсь до атрибута класу WorkDB, щоб отримати код поилки з exceptiona в методі execute_query_insert
-             QMessageBox.critical(self, "Помилка", f" Помилка бд при виконанні запиту: {ex}") 
+             DialogWindow.show_db_error(ex, "Товар із таким кодом Артикула/Вендора вже існує!")  # якщо буде вставлення одинакового поля з UNIQUE
        
     def show_recent_date(self, users_data):  # Виводить дані які вводить корист щоразу у таблицю виводу
         list_ukr_namestovp = DictManager.get_list_by_key2(self.dict_stovp_main, self.dict_stovp_depend)  # беремо назви стовпців в обох словниках і склад список укр назв стовпців
@@ -304,133 +306,3 @@ class InsertTovar(BasicSklad):     #----------------  дочір клас Реа
             DialogWindow.form_dialog_wind("Помилка", f"Не сформовано список українських назв стовпців", QMessageBox.Icon.Warning)
             return [] 
   
-class Peremichena(QMainWindow):    #   Реалізує вкладку  - "Склад" -  "Переміщення" 
-    def __init__(self):
-        super().__init__()
-        self.setWindowTitle("Облік переміщень товарів")
-        self.resize(1200, 750)
-        
-        central_widget = QWidget()
-        self.setCentralWidget(central_widget)
-        self.layout = QVBoxLayout(central_widget)
-
-        self.init_ui()
-        self.load_data_from_db()
-
-    def init_ui(self):
-        # --- 1. ШАПКА ЗВІТУ (Метадані) ---
-        header_layout = QHBoxLayout()
-        meta_info = QVBoxLayout()
-        
-        title = QLabel("Журнал переміщення товарів")
-        title.setFont(QFont("Arial", 16, QFont.Weight.Bold))
-        
-        self.lbl_period = QLabel("Період: Поточний місяць (Березень 2025)")
-        self.lbl_filter = QLabel("Фільтр: Всі склади")
-        self.lbl_count = QLabel("Кількість операцій: 0")
-        
-        meta_info.addWidget(title)
-        meta_info.addWidget(self.lbl_period)
-        meta_info.addWidget(self.lbl_filter)
-        meta_info.addWidget(self.lbl_count)
-        
-        header_layout.addLayout(meta_info)
-        header_layout.addStretch()
-        
-        # Кнопки керування
-        btn_add = QPushButton("+ Нове переміщення")
-        btn_add.setStyleSheet("background-color: #28a745; color: white; font-weight: bold;")
-        btn_add.setFixedSize(160, 40)
-        
-        btn_refresh = QPushButton("Оновити дані")
-        btn_refresh.setFixedSize(120, 40)
-        btn_refresh.clicked.connect(self.load_data_from_db)
-        
-        header_layout.addWidget(btn_add)
-        header_layout.addWidget(btn_refresh)
-        
-        self.layout.addLayout(header_layout)
-
-        # --- 2 & 3. ТАБЛИЧНА ЧАСТИНА + ПРОСУНУТІ ПОЛЯ ---
-        # Просунуті поля тут: Склад-відправник, Склад-отримувач, Статус (Проведено/Чернетка), Тип переміщення
-        self.table = QTableWidget()
-        headers = [
-            "Дата/Час", "№ Документа", "Товар (Артикул)", "Звідки (Склад)", 
-            "Куди (Склад)", "К-сть", "Од. вим.", "Відповідальний", "Статус", "Коментар"
-        ]
-        self.table.setColumnCount(len(headers))
-        self.table.setHorizontalHeaderLabels(headers)
-        self.table.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Interactive)
-        self.table.horizontalHeader().setSectionResizeMode(2, QHeaderView.ResizeMode.Stretch) # Товар ширший
-        self.table.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
-        
-        self.layout.addWidget(self.table)
-
-        # --- 4. ПІДСУМОК (Футер) ---
-        footer_frame = QFrame()
-        footer_frame.setFrameShape(QFrame.Shape.StyledPanel)
-        footer_frame.setStyleSheet("background-color: #e9ecef; border-top: 2px solid #dee2e6;")
-        footer_layout = QHBoxLayout(footer_frame)
-        
-        self.lbl_total_qty = QLabel("Всього переміщено одиниць: 0")
-        self.lbl_total_docs = QLabel("Всього документів: 0")
-        
-        bold_font = QFont("Arial", 10, QFont.Weight.Bold)
-        self.lbl_total_qty.setFont(bold_font)
-        self.lbl_total_docs.setFont(bold_font)
-        
-        footer_layout.addWidget(self.lbl_total_docs)
-        footer_layout.addStretch()
-        footer_layout.addWidget(self.lbl_total_qty)
-        
-        self.layout.addWidget(footer_frame)
-
-    def load_data_from_db(self):
-        """Підключення до MS SQL Server"""
-        conn_str = (
-            "DRIVER={SQL Server};"
-            "SERVER=YOUR_SERVER_NAME;"
-            "DATABASE=YOUR_DB_NAME;"
-            "Trusted_Connection=yes;"
-        )
-        
-        try:
-            # Демо-дані (структура під MS SQL)
-            rows = [
-                ("2025-03-09 10:15", "TR-00124", "Лампа Baseus (4021-А)", "Основний", "Магазин №2", 10, "шт.", "Адмін", "Проведено", "Поповнення вітрини"),
-                ("2025-03-09 12:30", "TR-00125", "Кабель Type-C (1005-B)", "Магазин №2", "Сервіс", 5, "шт.", "Іванов", "Чернетка", "На ремонт"),
-            ]
-            
-            # Реальний виклик:
-            # conn = pyodbc.connect(conn_str)
-            # cursor = conn.cursor()
-            # cursor.execute("SELECT Date, DocNum, ProductName, FromStock, ToStock, Qty, Unit, User, Status, Note FROM ProductTransfers")
-            # rows = cursor.fetchall()
-            
-            self.table.setRowCount(0)
-            total_qty = 0
-
-            for row_idx, row_data in enumerate(rows):
-                self.table.insertRow(row_idx)
-                for col_idx, value in enumerate(row_data):
-                    item = QTableWidgetItem(str(value))
-                    
-                    # Логіка для "Просунутих полів" (Статус)
-                    if col_idx == 8: # Колонка "Статус"
-                        if value == "Чернетка":
-                            item.setForeground(QColor("#6c757d")) # Сірий
-                            item.setFont(QFont("Arial", -1, QFont.Weight.Bold))
-                        elif value == "Проведено":
-                            item.setForeground(QColor("#28a745")) # Зелений
-                    
-                    self.table.setItem(row_idx, col_idx, item)
-                
-                total_qty += row_data[5] # Додаємо кількість
-
-            # Оновлення метаданих та футера
-            self.lbl_count.setText(f"Кількість операцій: {len(rows)}")
-            self.lbl_total_docs.setText(f"Всього документів: {len(rows)}")
-            self.lbl_total_qty.setText(f"Всього переміщено одиниць: {total_qty}")
-
-        except Exception as e:
-            print(f"Помилка БД: {e}")   

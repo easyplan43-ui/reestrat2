@@ -67,10 +67,11 @@ class FormaVvody(QWidget):  # клас по роботі з полем ввод�
             return    # зупиняємо роботу
         self.signal_dict.emit(users_data)   # активуємо наш сигнал і передаємо словник users_data усім хто на нього підписався
         # Очищаємо поля вводу 
+    
+    def clear_fields(self): # Очищає поля вводу 
         for name, field in self.dict_input.items(): # items перетвор словник на (ключ, значення)
            if isinstance(field, VupadSpusokManager):
-              pass
-              #field.vupad_spusok.setCurrentIndex(0) # Скидаємо випадаючий список на найперший елемент (зазвичай це індекс 0)
+               field.vupad_spusok.setCurrentIndex(0) # Скидаємо випадаючий список на найперший елемент (зазвичай це індекс 0)
            elif isinstance(field, CheckBoxManager): 
                field.setChecked(True)                 #  Скидаємо прапорець в True 
            elif isinstance(field, QLineEdit) and field.isReadOnly(): # Не очищаємо поле із властив ReadOnly
@@ -83,7 +84,10 @@ class FormaVvody(QWidget):  # клас по роботі з полем ввод�
         valid_dict = {} 
         for name, field in self.dict_input.items(): # отрим дані від корист та фіксуємо пусті поля: де name = Назва товару, field = <PyQt6.QtWidgets.QLineEdit object at 0x0000010>  
             if isinstance(field, VupadSpusokManager): # якщо field належить до класу VupadSpusokManager
-                raw_data = field.get_curr_data()  # виклик метод класу VupadSpusokManager який повертає вибране корист значення в випад списку 
+                val = field.get_curr_data()  # виклик метод класу VupadSpusokManager який повертає вибране корист значення в випад списку 
+                if val: # Якщо корист вибрав щось у вип списку
+                    raw_data = val[0] # беремо індекс із -  [інд_з_бд, 'текст']
+                else: raw_data = None
             elif isinstance(field, CheckBoxManager): # якщо field належить до класу CheckBoxManager, це клас по роботі із прапорцями
                 # Для чекбокса пустих значень не буває (він або True, або False)
                 valid_dict[name] = field.get_value()  # зверт до методу класу CheckBoxManager щоб дізнатися стан прапорця True/False
@@ -93,7 +97,7 @@ class FormaVvody(QWidget):  # клас по роботі з полем ввод�
                        
             if not raw_data:   # Якшо юзер не вибрав щось у випад списку або не ввів даних у поле вводу
                 list_empty_fields.append(name)  # до списку пустих полів додаємо назви тих полів які корист не заповнив
-            else:  # Якшо юзер вибрав або ввів   
+            else:  # Якшо юзер вибрав щось із випад списку або ввів  щось у поле вводу  
                 valid_dict[name] = raw_data   # в словник по ключу вказує на дані які юзер або вибрав у вип списку або ввів у полі вводу   
         
         if list_empty_fields:   # якщо є пості поля що незаповнив користувач
@@ -124,6 +128,14 @@ class DialogWindow:   #  Клас-помічник формує діалогов
         msg.setIcon(icon_type)   # Тип іконки: чи помилка чи Увага
         msg.setStandardButtons(QMessageBox.StandardButton.Ok)
         msg.exec()   # Показуємо вікно
+
+    @staticmethod
+    def show_db_error(code_pomulk, povid = "Запис із таким унікальним значенням вже існує!"):  # виводить помилку    
+        str_code_pom = str(code_pomulk) # перетвор на текст рядок
+        if "2627" in str_code_pom or "2601" in str_code_pom or "UNIQUE KEY" in str_code_pom:  # коли вставляється той самий UNIQUE
+            DialogWindow.form_dialog_wind("Увага (Дублікат)", povid, QMessageBox.Icon.Warning)
+        else:   # для всіх інших випадків
+            DialogWindow.form_dialog_wind("Помилка", f"Помилка бд при виконанні запиту: {str_code_pom}", QMessageBox.Icon.Critical)     
 
 class WorkwithWidgets: # Клас помічник по роботі з кнопками, випадаючими списками, полями пошуку
     @staticmethod  # декоратор, що перетв метод в звичайну функцію

@@ -114,8 +114,18 @@ class  WorkDB:   # Базовий клас, працює із бд, надсил
                 return False  
 
     def _get_target_table(self, table): # Допоміжний внутр. метод для вибору таблиці (якась нова передана таблиця або та що по дефолту)
-        return table if table else self._name_table  # Якщо передали назву іншої таблиці — беремо її, якщо ні — беремо ту, що в __init__ в конструкторі
-    
+        if table: #  Якщо передали назву якоїсь таблиці — беремо її
+            return table
+        else:  #  Якщо передали None, або нічого не передали то беремо ту, що в __init__ в конструкторі
+            return  self._name_table
+
+    def form_list_from_kort(self, list_kort_stovp): # Приводить список кортежів - назв стовпців таблиці до списку назв стовпців таблиці
+                new_list = []                         
+                for corteg in list_kort_stovp:
+                    new_list.append(corteg[0])
+                list_stovp_bez_pk = ", ".join(new_list)  # кінцевий варіант типу string list_stovp_bez_pk - готовий до вставки в бд 
+                return list_stovp_bez_pk
+
     def get_name_all_stovpciv_table(self, table = None ):  # Отримуємо назви всіх стовпців в таблиці через звернення до системних таблиць sys
         target_table = self._get_target_table(table)
         query = f"SELECT name AS Column_Name FROM sys.columns WHERE object_id = OBJECT_ID('{target_table}');" 
@@ -285,6 +295,20 @@ class  WorkDB:   # Базовий клас, працює із бд, надсил
                  WHERE TC.CONSTRAINT_TYPE = 'FOREIGN KEY'
                  AND (TC.TABLE_SCHEMA + '.' + TC.TABLE_NAME) = '{target_table}');"""
         return self.execute_query(query)
+
+    def get_neccess_stovpci_and_typejoin2(self, table = None): # по назві таблиці вертає УКР назви не всіх стовпців, їх тип і max кількість символів яка відведена для даного стовпця
+         # це той запит із join з таблицею перекладу назв стовпців на укр мову
+                # Не всіх стовпців, тобто виключаємо 1) id з властив identity, 2) datetime
+        target_table = self._get_target_table(table)        
+        query = f"""SELECT T.ukr_namestovp, C.DATA_TYPE, COALESCE(C.CHARACTER_MAXIMUM_LENGTH, 
+                     COLUMNPROPERTY(OBJECT_ID(C.TABLE_SCHEMA + '.' + C.TABLE_NAME), C.COLUMN_NAME, 'precision')) as [Length] 
+                     FROM INFORMATION_SCHEMA.COLUMNS C INNER JOIN [hardware].[Transl_stovpci2] T
+                     ON LOWER(C.COLUMN_NAME) = LOWER(T.eng_namestovp) AND LOWER(T.table_name) = LOWER('{target_table}')
+                     WHERE (C.TABLE_SCHEMA + '.' + C.TABLE_NAME) = '{target_table}'
+                     AND COLUMNPROPERTY(OBJECT_ID(C.TABLE_SCHEMA + '.' + C.TABLE_NAME), C.COLUMN_NAME, 'IsIdentity') = 0
+                     AND C.DATA_TYPE NOT IN ('datetime', 'datetime2', 'timestamp')
+                     ORDER BY ORDINAL_POSITION;"""    
+        return self.execute_query(query)                 
         
 class ZaputuCategoriesDB(WorkDB):   # наслідує клас WorkDB і містить методи із запитами які стосуються категорій до бд
     def get_category_and_id(self, *args):    #  Отримуємо назви категорії товару і її id і її tag щоб знати яку таблицю використ: чи Process_det чи Memory_det, ...
@@ -343,16 +367,18 @@ class ZaputuProductDB(WorkDB):  # наслідує клас WorkDB і місти
         param = f"%{query_text}%"  # захист від SQL Injection
         return self.execute_query(query, (param,))
     
-    def insert_in_tables(self, depend_tabl, list_stovp_bez_id_maintabl, kilk_stovp_main_tabl, list_all_stovp_depend_tabl, placeholders_depend, params):
+    def insert_in_tables(self, depend_tabl, list_stovp_bezid_maintabl, list_stovp_deptabl, kilk_stovp_main_tabl, kilk_stovp_depend_tabl, params):
         query = f"""SET NOCOUNT ON;  -- <--- без цього коду Python не сприймає ошибки через THROW
                         BEGIN TRY
                            BEGIN TRANSACTION; 
+                               DECLARE @Tablinsid TABLE (InsId INT);
                                DECLARE @LastInsId INT; 
-                               INSERT INTO {self._name_table} ({list_stovp_bez_id_maintabl}) 
+                               INSERT INTO {self._name_table} ({list_stovp_bezid_maintabl}) 
+                               OUTPUT INSERTED.Prodid INTO @Tablinsid
                                   VALUES ({', '.join(['?'] * kilk_stovp_main_tabl)});
-                               SET @LastInsId = SCOPE_IDENTITY();
-                               INSERT INTO {depend_tabl} ({list_all_stovp_depend_tabl}) 
-                                  VALUES ({placeholders_depend});
+                               SELECT @LastInsId = InsId FROM @Tablinsid;
+                               INSERT INTO {depend_tabl} ({list_stovp_deptabl}) 
+                                  VALUES (@LastInsId, {', '.join(['?'] * kilk_stovp_depend_tabl)});
                            COMMIT TRANSACTION;
                         END TRY
                         BEGIN CATCH
@@ -418,14 +444,16 @@ class ZaputuAgentu(WorkDB): # наслідує клас WorkDB і містить
         return self.execute_query(query, (param,))
 
 class ZaputuNakladna(WorkDB): # наслідує клас WorkDB і містить методи із запитами які
-    def insert_in_tables(self, list_stovp_bez_pk, kilk_stovp, params, kilk_radk, sec_tabl):
+    def insert_in_tables(self, list_stovp_bez_pk_shapk, list_stovp_bez_pk_det, kilk_stovp, params, kilk_radk, sec_tabl):
         query =f"""SET NOCOUNT ON; 
             DECLARE @Tablinsid TABLE (NomerNakl INT); 
             DECLARE @Insid INT;
-            INSERT INTO {self._name_table} ({list_stovp_bez_pk})
+            INSERT INTO {self._name_table} ({list_stovp_bez_pk_shapk})
             OUTPUT INSERTED.Naklid INTO @Tablinsid 
             VALUES ({', '.join(['?'] * kilk_stovp)});
             SELECT @Insid = NomerNakl FROM @Tablinsid;
-            INSERT INTO {sec_tabl} (Naklid, Prodid, Kilkist, Price, Suma)
+            INSERT INTO {sec_tabl} ({list_stovp_bez_pk_det})
             VALUES {', '.join(['(@Insid, ?, ?, ?, ?)'] * kilk_radk)}"""
         return self.execute_query_insert(query, params)
+
+   
