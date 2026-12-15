@@ -375,3 +375,4 @@ e:\python_programs\proj_reestrat\users_roles.yaml
 2026-12-14 02:25:01 - ERROR - [LogCheckDBConn] -  Помилка бд при виконанні запиту. Детали: ('22018', "[22018] [Microsoft][ODBC Driver 18 for SQL Server][SQL Server]Conversion failed when converting the nvarchar value 'werwe' to data type int. (245) (SQLExecDirectW)")
 2026-12-14 02:25:46 - ERROR - [LogCheckDBConn] -  Помилка бд при виконанні запиту. Детали: ('22018', "[22018] [Microsoft][ODBC Driver 18 for SQL Server][SQL Server]Conversion failed when converting the nvarchar value 'DDR5' to data type int. (245) (SQLExecDirectW)")
 2026-12-14 03:15:36 - ERROR - [LogCheckDBConn] -  Помилка бд при виконанні запиту. Детали: ('The SQL contains 9 parameter markers, but 7 parameters were supplied', 'HY000')
+2026-12-14 03:25:52 - ERROR - [LogCheckDBConn] -  Помилка бд при виконанні запиту. Детали: ('The SQL contains 9 parameter markers, but 7 parameters were supplied', 'HY000')
