@@ -2,6 +2,7 @@ from PyQt6.QtWidgets import (QMainWindow, QWidget, QVBoxLayout, QComboBox, QLine
                              QHBoxLayout, QLabel, QTableWidget, QTableWidgetItem, QFormLayout, QRadioButton,
                              QPushButton, QMessageBox, QApplication)
 from PyQt6.QtGui import QFont, QColor
+from datetime import datetime
 #from PyQt6.QtCore import pyqtSignal  # для спілкування обєктів між собою для сигналів і випад списків
 from check_functions import search_val_in_dict
 from constants import *
@@ -62,7 +63,7 @@ class BasicSklad(QMainWindow):       #      Батьківський клас п
     def get_userdata_from_form(self, data_user): #  метод викликается автомат, коли у формі вводу натискають 'Внести' і дані перевірені і він отрим дані з форми вводу
        # Цей метод є ПІДПИСАНИМ на сигнал data_submitted із класу FormaVvody
         list_user_val = DictManager.get_list_from_val_dict(data_user) # виклик статич метод що вертає список даних які ввів користувач типу ['val1', 'val2', val3]
-        self.prepare_to_insert(list_user_val)   # це передача  list_user_val через метод-заглушку peredacha_list на дочірній клас 
+        self.prepare_to_insert([self.sub_cat_id] + list_user_val)   # це передача  list_user_val через метод-заглушку peredacha_list на дочірній клас 
 
     def prepare_to_insert(self, list_users_data):  # тут це метод-заглушка, для отримання і передачі списку list_users_data на дочірн клас
         pass
@@ -230,7 +231,6 @@ class InsertTovar(BasicSklad):     #----------------  дочір клас Реа
         left_panel_ins_data.addWidget(self.ekzemp_forma_vvody)  # Форму вводу додаємо  лівої панелі
         left_panel_ins_data.addStretch() # Притиснути все вгору
 
-        # right_panel_table.addWidget(self.ostani_vvedena)  # текст останні введення додаємо
         right_panel_table.addWidget(self.ekzemp_table, stretch=1)     #  stretch=1 означає "забрати все вільне місце"
          
         self.list_widgets = [self.ekzemp_forma_vvody, self.ekzemp_table] # Початк список віджетів, що тут додаш, то вже не треба буде редагувати цей список протягом цілого класу 
@@ -268,24 +268,22 @@ class InsertTovar(BasicSklad):     #----------------  дочір клас Реа
     
     #   Цей метод є визначен в базовому класі, а тут ми вже його доповнюємо 
     def prepare_to_insert(self, list_users_data):
-        list_kort_stovp_bezid = self.ekzemp_category.get_all_stovp_bez_identity_datetime(Table_main_product) # для головн таблиці отримуєм список стовпців, які підставляємо в INSERT
+        list_kort_stovp_bezid = self.ekzemp_category.get_all_stovpci_bez_primkey(Table_main_product) # для головн таблиці отримуєм список стовпців, які підставляємо в INSERT
         list_kort_stovp_depend_tabl = self.ekzemp_category.get_name_all_stovpciv_table(self.table_name_depend) # для залежн табл отримуємо список всіх стовпців
         if not list_kort_stovp_bezid or not list_kort_stovp_depend_tabl: 
               DialogWindow.form_dialog_wind("Помилка БД", f"Не вдалося отримати стовпці таблиці: {self.ekzemp_category.error_zaputy}", QMessageBox.Icon.Critical)
         list_stovp_bezid_maintabl = self.ekzemp_category.form_list_from_kort(list_kort_stovp_bezid)  # перетв з списку кортежів в список
         list_stovp_bezid_depetabl = self.ekzemp_category.form_list_from_kort(list_kort_stovp_depend_tabl) # перетв з списку кортежів в список 
         kilk_stovp_main_tabl = len(list_kort_stovp_bezid)   #  Кількість стовпців головн таблиці які потрібно заповнити в запиті INSERT
-        kilk_stovp_depend_tabl = len(list_kort_stovp_depend_tabl)
+        kilk_stovp_depend_tabl = len(list_kort_stovp_depend_tabl) - 1 # бо будемо по замовч вставляти fk
         list_dani_main_tabl = list_users_data[:kilk_stovp_main_tabl]  # Зріс, тобто весь список ділимо на список для головн табл
         list_dani_depend_tabl = list_users_data[kilk_stovp_main_tabl:] # Зріс, тобто список для залежн табл
-        print(list_dani_main_tabl)
-        print(list_dani_depend_tabl)
         params =  list_dani_main_tabl + list_dani_depend_tabl  # це значення які ввів користувач типу: ['AM5-GB-B477', 'Материнська плата Gigabyte B477', 'з потужною відеокартою', '18', '26', 'AM5', 'AMD D 7354', 'ATX', '3']
         # Нижче - виклик методу який вставл дані в бд з класу ZaputuProductDB
         result = self.ekzemp_product.insert_in_tables(self.table_name_depend, list_stovp_bezid_maintabl, list_stovp_bezid_depetabl, kilk_stovp_main_tabl, kilk_stovp_depend_tabl, params) 
         if result:  #  Якщо вставка даних в 2 таблиці пройшла успішно
              DialogWindow.form_dialog_wind("Успіх", "Дані успішно занесені в бд.", QMessageBox.Icon.Information)
-             self.show_recent_date(params)  # метод який показує введенні дані користув в таблиці справа
+             self.show_recent_date(params[1:])  # метод який показує введенні дані користув в таблиці справа
              self.ekzemp_forma_vvody.clear_fields()  # Очищаємо поля у формі вводу
         else:  #  Якщо дані не вставлені в бд   
              ex = self.ekzemp_product.error_zaputy  # звертаюсь до атрибута класу WorkDB, щоб отримати код поилки з exceptiona в методі execute_query_insert
@@ -305,4 +303,3 @@ class InsertTovar(BasicSklad):     #----------------  дочір клас Реа
             logger_db_conn.error(f"Не сформовано список українських назв стовпців")
             DialogWindow.form_dialog_wind("Помилка", f"Не сформовано список українських назв стовпців", QMessageBox.Icon.Warning)
             return [] 
-  

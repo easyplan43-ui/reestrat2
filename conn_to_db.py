@@ -293,7 +293,8 @@ class  WorkDB:   # Базовий клас, працює із бд, надсил
                  ON KCU.CONSTRAINT_NAME = TC.CONSTRAINT_NAME
                  AND KCU.TABLE_SCHEMA = TC.TABLE_SCHEMA
                  WHERE TC.CONSTRAINT_TYPE = 'FOREIGN KEY'
-                 AND (TC.TABLE_SCHEMA + '.' + TC.TABLE_NAME) = '{target_table}');"""
+                 AND (TC.TABLE_SCHEMA + '.' + TC.TABLE_NAME) = '{target_table}')
+                 ORDER BY ORDINAL_POSITION;"""
         return self.execute_query(query)
 
     def get_neccess_stovpci_and_typejoin2(self, table = None): # по назві таблиці вертає УКР назви не всіх стовпців, їх тип і max кількість символів яка відведена для даного стовпця
