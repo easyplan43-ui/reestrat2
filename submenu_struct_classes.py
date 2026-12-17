@@ -1,8 +1,6 @@
 from PyQt6.QtWidgets import (QMainWindow, QWidget, QVBoxLayout, QComboBox, QLineEdit, QFrame, QHeaderView, QAbstractItemView,
                              QHBoxLayout, QLabel, QTableWidget, QTableWidgetItem, QFormLayout, QRadioButton,
                              QPushButton, QMessageBox, QApplication)
-from PyQt6.QtGui import QFont, QColor
-#from PyQt6.QtCore import pyqtSignal  # для спілкування обєктів між собою для сигналів і випад списків
 from check_functions import search_val_in_dict
 from constants import *
 from conn_to_db import ZaputuTypepoint, ZaputuSkladu, ZaputuAgentu  # клас для підключення до бд

@@ -1,5 +1,4 @@
-from PyQt6.QtWidgets import (QMainWindow, QWidget, QVBoxLayout, QComboBox, QLineEdit, 
-                             QHBoxLayout, QLabel, QTableWidget, QFormLayout,
+from PyQt6.QtWidgets import (QMainWindow, QWidget, QVBoxLayout, QHBoxLayout, 
                              QPushButton, QMessageBox, QApplication)
 from constants import *
 from conn_to_db import ZaputuTypepoint, ZaputuSkladu, ZaputuAgentu  # клас для підключення до бд
@@ -7,12 +6,13 @@ from dodat_classes import FormaVvody, TablManager, WorkwithWidgets, VupadSpusokM
 from registr_error import logger_db_conn   # регистрація помилок в файл
 from style import STOCK_STYLE
 class InsNewBase(QMainWindow): # Це батьківський клас
-    def __init__(self, table, ekzemp_object, povid_pro_error):
+    def __init__(self, table, ekzemp_object, povid_pro_error):   # Конструктор
         super().__init__()
         self.table = table    # сюда передаєм назву таблиці із бд, наприкл skladu або agentu
         self.ekzemp_object = ekzemp_object   # сюда передаєм ekzemp_skladu / ekzemp_agentu
         self.povid_pro_error = povid_pro_error
-        self.dict_tabl = {}  # буде зберігати це {'Назва точки': {'type': 'nvarchar', 'size': 50}, 'Тип точки': {'type': 'nvarchar', 'size': 15},
+        self.ekzemp_vupad_spusok = None  # це я вводжу тут для підстраховки якщо в дочір класі не буде випад списку
+        self.dict_tabl = {}  # буде зберігати це {},
         self.list_widgets = []
         self._init_ui() # метод дає дизайн і вигляд кнопок, випадаючих списків і форми вводу 
 
@@ -51,7 +51,7 @@ class InsNewBase(QMainWindow): # Це батьківський клас
         # Цей метод є ПІДПИСАНИМ на сигнал data_submitted із класу FormaVvody
         list_user_val = DictManager.get_list_from_val_dict(data_user) # виклик статич метод що вертає список даних які ввів користувач типу ['val1', 'val2', val3]
         self.prepare_to_insert(list_user_val)   # підготовка до INSERT і сам INSERT і передача йому  list_user_val  
-
+    
     def prepare_form_tabl_forma_vvody(self): # підготовка формування таблиці виводу інфи або форми вводу, в залежності від дочірн класу
         list_kort= self.ekzemp_object.get_neccess_stovpci_and_typejoin2(self.table)  
         if list_kort:
@@ -79,6 +79,18 @@ class InsNewBase(QMainWindow): # Це батьківський клас
         result = self.ekzemp_object.insert_in_tables(list_stovp_bez_id, kilk_stovp, list_users_data) 
         if result:  #  Якщо вставка даних в таблицю пройшла успішно
             DialogWindow.form_dialog_wind("Успіх", "Дані успішно занесені в бд.", QMessageBox.Icon.Information)
+            if self.ekzemp_vupad_spusok:  # чи є випадаючий список 
+               list_key = list(self.dict_tabl.keys()) # дістаєм список назв укр стовпців проходячись по ключах в словнику
+               if "Тип точки" in list_key:
+                   ind = list_key.index("Тип точки")
+               elif'Тип агента' in list_key:
+                   ind = list_key.index("Тип агента")
+               else: ind = None  # якщо індекс не знайдено 
+               if ind is not None:   # якщо ми знайшли в списку текст який шукали то   
+                   string = self.ekzemp_vupad_spusok.get_curr_string()
+                   list_users_data[ind] = string   #  замінюємо згідно із найденим індексом  елемент в списку із цифри на текст
+               else:   # якщо ми не знайшли в списку текст/індекс то виводимов таблиці на екрані просто цифру а не текст
+                   logger_db_conn.warning(f"Не знайдено укр. стовпця в таблиці : {self.table}")    
             self.show_recent_date(list_users_data)  # метод який показує введенні дані користув в таблиці справа
             self.ekzemp_forma_vvody.clear_fields()  # Очищаємо поля у формі вводу
         else:  #  Якщо дані не вставлені в бд   
@@ -97,21 +109,23 @@ class InsNewBase(QMainWindow): # Це батьківський клас
 class InsNewSklad(InsNewBase):    #   Дочір клас наслід клас InsNewBase і реалізує вкладку  - "Адміністратору" -  "+ Новий склад" 
     def __init__(self):
         ekzemp_skladu  = ZaputuSkladu(Table_skladu)  # Створ екземпляр класу для роботи зі складами а саме даними про них
-        super().__init__(Table_skladu, ekzemp_skladu, "Склад із такою назвою вже існує")
-   
+        self.ekzemp_vupad_spusok = None
+        super().__init__(Table_skladu, ekzemp_skladu, "Склад із такою назвою вже існує")  # виклик Констр батька
+                 
     def get_extern_widgets(self):  # перевизнач метод із батька
         ekzemp_typepoint = ZaputuTypepoint(Table_typepoint)  # Створюємо екземпляр класу для роботи з типами точок
-        ekzemp_vupad_spusok = VupadSpusokManager(lambda: ekzemp_typepoint.get_type_points("Typid", "Type"), "Виберіть тип точки") 
+        self.ekzemp_vupad_spusok = VupadSpusokManager(lambda: ekzemp_typepoint.get_type_points("Typid", "Type"), "Виберіть тип точки") 
         ekzemp_checkbox     = CheckBoxManager("Активний") # Створ екземп класу по роботі із прапорцями
-        return { "Тип точки": ekzemp_vupad_spusok, "Активний?": ekzemp_checkbox }  
-   
+        return { "Тип точки": self.ekzemp_vupad_spusok, "Активний?": ekzemp_checkbox }  
+  
 class InsNewAgent(InsNewBase):    #   Дочір клас наслід клас InsNewBase і реалізує вкладку  - "Адміністратору" -  "+ Новий контрагент" 
     def __init__(self):
-        ekzemp_agent    = ZaputuAgentu(Table_agentu)  # Створ екземпляр класу для роботи зі агентами а саме даними про них   
-        super().__init__(Table_agentu, ekzemp_agent, "Контрагент із таким кодом ЄДРПОУ вже існує")
+        ekzemp_agent    = ZaputuAgentu(Table_agentu)  # Створ екземпляр класу для роботи зі агентами а саме даними про них 
+        self.ekzemp_vupad_spusok = None  
+        super().__init__(Table_agentu, ekzemp_agent, "Контрагент із таким кодом ЄДРПОУ вже існує")  # виклик Констр батька
         
     def get_extern_widgets(self):    # перевизнач метод із батька
         ekzemp_typeagent = ZaputuTypepoint(Table_typeagent)   # Створюємо екземпляр класу для роботи з типами точок,
-        ekzemp_vupad_spusok = VupadSpusokManager(lambda: ekzemp_typeagent.get_type_points("Rolid", "Rolename"), "Виберіть тип ролі")
-        return { "Тип агента": ekzemp_vupad_spusok }  
+        self.ekzemp_vupad_spusok = VupadSpusokManager(lambda: ekzemp_typeagent.get_type_points("Rolid", "Rolename"), "Виберіть тип ролі")
+        return { "Тип агента": self.ekzemp_vupad_spusok }  
    
